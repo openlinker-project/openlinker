@@ -14,6 +14,9 @@ export const connectionsQueryKeys = {
   rateLimitStatus: (connectionId: string) =>
     ['connections', 'rate-limit-status', connectionId] as const,
   catalogTrust: (connectionId: string) => ['connections', 'catalog-trust', connectionId] as const,
+  catalogueStream: (connectionId: string) =>
+    ['connections', 'catalogue-stream', connectionId] as const,
+  catalogueStreamAttention: () => ['connections', 'catalogue-stream-attention'] as const,
   paymentMapSupport: (connectionId: string) =>
     ['connections', 'payment-map-support', connectionId] as const,
   allObservedPaymentMethods: () => ['connections', 'payment-methods-observed', 'all'] as const,

@@ -184,6 +184,7 @@ One pointer per section, identical format every time.
 | [ADR-090](./090-buyer-messages-per-channel-capabilities.md) | Buyer messages are per-channel sub-capabilities with metadata-only storage | Accepted | 2026-12-14 |
 | [ADR-092](./092-return-photos-in-postgres.md) | Return photos live in Postgres until a blob store exists | Accepted | 2026-12-21 |
 | [ADR-093](./093-firms-own-connections.md) | A sales space owns connections, and one order goes to one shop | Proposed | 2026-12-28 |
+| [ADR-094](./094-catalogue-stream-to-shops.md) | A shop connection can follow its master catalogue without an operator's click | Proposed | 2026-12-29 |
 
 > *Dates for pre-trail ADRs (001, 004) are approximate to the month — the underlying decisions predate the project's current git history. Other dates are merge-date of the cited PR.*
 

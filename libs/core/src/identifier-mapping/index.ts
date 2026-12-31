@@ -18,6 +18,7 @@ export * from './domain/types/service-choices.types';
 export * from './domain/types/buyer-data-retention-config.types';
 export * from './domain/types/catalogue-mode.types';
 export * from './domain/types/unmapped-attributes.types';
+export * from './domain/types/catalogue-stream.types';
 export * from './domain/types/unmatched-product-id.types';
 export * from './domain/types/payment-writeback-config.types';
 export * from './domain/types/buyer-emails-config.types';

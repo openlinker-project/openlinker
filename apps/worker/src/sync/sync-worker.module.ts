@@ -95,6 +95,7 @@ import { PickupPointRefreshHandler } from './handlers/pickup-point-refresh.handl
 import { ShopProductPublishHandler } from './handlers/shop-product-publish.handler';
 import { AutomationTriggerDeadlineSweepHandler } from './handlers/automation-trigger-deadline-sweep.handler';
 import { ShopProductStatusSyncHandler } from './handlers/shop-product-status-sync.handler';
+import { ShopCatalogueStreamHandler } from './handlers/shop-catalogue-stream.handler';
 import { DestinationTaxonomySyncHandler } from './handlers/destination-taxonomy-sync.handler';
 import { InvoicingIssueHandler } from './handlers/invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './handlers/invoicing-marketplace-upload.handler';
@@ -226,6 +227,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     ShopProductPublishHandler,
     AutomationTriggerDeadlineSweepHandler,
     ShopProductStatusSyncHandler,
+    ShopCatalogueStreamHandler,
     DestinationTaxonomySyncHandler,
     InvoicingIssueHandler,
     InvoicingMarketplaceUploadHandler,

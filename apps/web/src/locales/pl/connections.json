@@ -148,6 +148,66 @@
     "syncCapability": "Możliwość synchronizacji",
     "title": "Replikacja katalogu"
   },
+  "catalogueStreamNotifier": {
+    "action": "Zobacz powody",
+    "body": {
+      "few": "{n} warianty produktów nie zostały dodane ani zaktualizowane. Otwórz połączenie, aby zobaczyć powody.",
+      "many": "{n} wariantów produktów nie zostało dodanych ani zaktualizowanych. Otwórz połączenie, aby zobaczyć powody.",
+      "one": "{n} wariant produktu nie został dodany ani zaktualizowany. Otwórz połączenie, aby zobaczyć powód.",
+      "other": "{n} wariantu produktów nie dodano ani nie zaktualizowano. Otwórz połączenie, aby zobaczyć powody."
+    },
+    "title": "Część produktów nie trafiła do {shop}"
+  },
+  "catalogueStreamPanel": {
+    "counts": {
+      "refused": "Nieudane",
+      "sent": "W sklepie",
+      "total": "W katalogu",
+      "waiting": "Oczekuje"
+    },
+    "countsNote": "Liczone w wariantach produktów. Nowe i zmienione produkty są sprawdzane co 10 minut.",
+    "errorTitle": "Nie udało się wczytać automatycznego publikowania",
+    "loadingMessage": "Sprawdzanie, ile produktów trafiło do sklepu.",
+    "loadingTitle": "Wczytywanie automatycznego publikowania",
+    "needsCatalog": "Nic nie jest wysyłane, bo z tym sklepem nie połączono katalogu produktów. <link>Wybierz katalog</link>.",
+    "off": "Wyłączone",
+    "offBody": "Produkty publikujesz w tym sklepie ręcznie. <link>Włącz automatyczne publikowanie</link>, aby wysyłać cały katalog i jego zmiany.",
+    "on": "Włączone",
+    "reasons": {
+      "currencyMissing": "Produkt ma w katalogu cenę bez waluty.",
+      "priceMissing": "Produkt nie ma ceny w katalogu. Dodaj ją tam.",
+      "priceNotPositive": "Cena wychodzi 0 lub mniej. Sprawdź ją w katalogu i w regule ceny tego połączenia.",
+      "shopTaxRateMissing": "Sklep podaje ceny bez podatku i nie ma jednej stawki VAT dla tego produktu. Ustaw stawkę w ustawieniach podatków sklepu."
+    },
+    "refusedNote": "Każdy z nich zostanie wysłany ponownie, gdy zmieni się w katalogu. Jeśli przyczynę usunięto w sklepie lub w ustawieniach, wyślij je ponownie ręcznie.",
+    "refusedTitle": "Produkty, które nie trafiły do sklepu",
+    "resentBody": "Trafią do sklepu w ciągu około 10 minut.",
+    "resentTitle": {
+      "few": "{n} warianty zostaną wysłane ponownie",
+      "many": "{n} wariantów zostanie wysłanych ponownie",
+      "one": "{n} wariant zostanie wysłany ponownie",
+      "other": "{n} wariantu zostanie wysłane ponownie"
+    },
+    "retry": "Ponów",
+    "sendAgain": "Wyślij ponownie",
+    "shownNewest": {
+      "few": "Widoczne są tylko {n} najnowsze.",
+      "many": "Widocznych jest tylko {n} najnowszych.",
+      "one": "Widoczny jest tylko najnowszy.",
+      "other": "Widoczne jest tylko {n} najnowszych."
+    },
+    "title": "Automatyczne publikowanie"
+  },
+  "catalogueStreamSection": {
+    "description": "OpenLinker dodaje do tego sklepu każdy produkt z połączonego katalogu i aktualizuje go, gdy zmieni się w katalogu.",
+    "draft": "Szkic",
+    "heading": "Automatyczne wysyłanie produktów",
+    "help": "Stan magazynowy i widoczność są ustawiane tylko przy dodaniu produktu. Późniejsze zmiany zostawiają je takie, jakie są w sklepie. Produkty, które już są w sklepie, pozostają bez zmian, dopóki nie zmienią się w katalogu.",
+    "needsCatalog": "Najpierw wybierz połączenie z katalogiem produktów.",
+    "newProducts": "Nowe produkty",
+    "published": "Opublikowane",
+    "toggle": "Wysyłaj produkty z katalogu do tego sklepu"
+  },
   "codCurrencySupport": {
     "description": "Przewoźnik pobiera płatność za pobraniem w tych walutach.",
     "label": "Obsługiwane waluty pobrania"
@@ -1072,6 +1132,7 @@
     "sections": {
       "advanced": "Zaawansowane",
       "buyerData": "Dane kupujących",
+      "catalogueStream": "Automatyczne publikowanie",
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
       "paymentMethods": "Rodzaje płatności",

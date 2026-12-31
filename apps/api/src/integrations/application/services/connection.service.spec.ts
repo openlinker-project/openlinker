@@ -1785,6 +1785,78 @@ describe('ConnectionService', () => {
         expect(connectionPort.create).not.toHaveBeenCalled();
       });
 
+      describe('catalogueStream (#4710)', () => {
+        const on = { enabled: true, status: 'published' as const };
+        const master = { masterCatalogConnectionId: 'conn-master' };
+
+        const create = (config: Record<string, unknown>): Promise<unknown> =>
+          service
+            .create({ ...payload, config: { ...payload.config, ...config } })
+            .catch((caught: unknown) =>
+              caught instanceof BadRequestException ? caught.getResponse() : caught
+            );
+
+        function acceptStream(accepts: boolean): void {
+          integrationsService.resolveAdapterMetadata.mockResolvedValue({
+            adapterKey: 'shop.test.v1',
+            platformType: 'prestashop',
+            supportedCapabilities: ['ProductMaster', 'InventoryMaster', 'OrderSource'],
+            displayName: 'Shop',
+            version: '1.0.0',
+            ...(accepts && { acceptsCatalogueStream: true }),
+          });
+        }
+
+        beforeEach(() => {
+          connectionPort.create.mockResolvedValue(mockConnection);
+          acceptStream(true);
+        });
+
+        it.each([
+          ['on with a linked catalogue', { ...master, catalogueStream: on }],
+          ['off without one', { catalogueStream: { ...on, enabled: false } }],
+          ['cleared', { catalogueStream: null }],
+        ])('should accept the setting %s', async (_case, config) => {
+          expect(await create(config)).toEqual(mockConnection);
+        });
+
+        it.each([
+          ['config.catalogueStream', 'object', 'yes'],
+          ['config.catalogueStream.enabled', 'boolean', { enabled: 'true' }],
+          ['config.catalogueStream.status', 'one-of', { enabled: true, status: 'live' }],
+        ])('should refuse an unreadable %s', async (field, rule, catalogueStream) => {
+          expect(await create({ ...master, catalogueStream })).toMatchObject({
+            code: 'CONNECTION_CONFIG_INVALID',
+            params: { field, rule },
+          });
+          expect(connectionPort.create).not.toHaveBeenCalled();
+        });
+
+        it('should refuse to turn it on without a linked catalogue', async () => {
+          expect(await create({ catalogueStream: on })).toMatchObject({
+            code: 'CATALOGUE_STREAM_NEEDS_MASTER',
+          });
+        });
+
+        it('should refuse to turn it on for a shop that cannot follow a catalogue', async () => {
+          acceptStream(false);
+
+          expect(await create({ ...master, catalogueStream: on })).toMatchObject({
+            code: 'CATALOGUE_STREAM_SHOP_UNSUPPORTED',
+          });
+        });
+
+        it('should check an update the same way', async () => {
+          connectionPort.get.mockResolvedValue(mockConnection);
+
+          await expect(
+            service.update('connection-123', {
+              config: { baseUrl: 'https://shop.example.com', catalogueStream: on },
+            })
+          ).rejects.toMatchObject({ response: { code: 'CATALOGUE_STREAM_NEEDS_MASTER' } });
+        });
+      });
+
       it('should refuse a sendUnmappedAttributes that is not a boolean and accept one that is (#4711)', async () => {
         connectionPort.create.mockResolvedValue(mockConnection);
         for (const sendUnmappedAttributes of [true, false, null]) {

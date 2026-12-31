@@ -1,6 +1,8 @@
 import type {
   BankAccount,
   CatalogTrust,
+  CatalogueStreamAttention,
+  CatalogueStreamOverview,
   PaymentMethodMapSupport,
   AllObservedPaymentMethods,
   SetPaymentMethodMapEntryInput,
@@ -51,6 +53,9 @@ export interface ConnectionsApi {
   getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
   getRateLimitStatus: (connectionId: string) => Promise<RateLimitStatus>;
   getCatalogTrust: (connectionId: string) => Promise<CatalogTrust>;
+  getCatalogueStream: (connectionId: string) => Promise<CatalogueStreamOverview>;
+  listCatalogueStreamAttention: () => Promise<CatalogueStreamAttention[]>;
+  resendRefusedCatalogueProducts: (connectionId: string) => Promise<{ marked: number }>;
   getPaymentMapSupport: (connectionId: string) => Promise<{ mapSupport: PaymentMethodMapSupport }>;
   getAllObservedPaymentMethods: () => Promise<AllObservedPaymentMethods>;
   setPaymentMethodMapEntry: (
@@ -200,6 +205,18 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     },
     getCatalogTrust(connectionId): Promise<CatalogTrust> {
       return request<CatalogTrust>(`/connections/${connectionId}/catalog-trust`);
+    },
+    getCatalogueStream(connectionId): Promise<CatalogueStreamOverview> {
+      return request<CatalogueStreamOverview>(`/catalogue-stream/connections/${connectionId}`);
+    },
+    listCatalogueStreamAttention(): Promise<CatalogueStreamAttention[]> {
+      return request<CatalogueStreamAttention[]>('/catalogue-stream/attention');
+    },
+    resendRefusedCatalogueProducts(connectionId): Promise<{ marked: number }> {
+      return request<{ marked: number }>(
+        `/catalogue-stream/connections/${connectionId}/resend-refused`,
+        { method: 'POST' },
+      );
     },
     getSyncStatus(connectionId): Promise<ConnectionSyncStatus> {
       return request<ConnectionSyncStatus>(`/connections/${connectionId}/sync-status`);

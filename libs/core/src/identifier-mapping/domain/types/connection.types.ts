@@ -118,6 +118,12 @@ export interface ConnectionConfig {
    */
   sendUnmappedAttributes?: boolean | null;
   /**
+   * Whether products of the master catalogue reach a SHOP without an operator's click,
+   * and the state a new one gets (#4710). Off unless `enabled` is `true`. Read via
+   * `readCatalogueStream` (`catalogue-stream.types.ts`).
+   */
+  catalogueStream?: { enabled?: boolean | null; status?: 'draft' | 'published' | null } | null;
+  /**
    * Operator-defined payment-method map for an ORDER SOURCE connection (#3774):
    * `{ <the source's own payment identifier>: <neutral PaymentMethod> }`. It only
    * fills a method the platform itself reported as `unknown`, never overrides a

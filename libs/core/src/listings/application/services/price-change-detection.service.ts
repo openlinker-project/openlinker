@@ -53,6 +53,7 @@ import {
   applyPricingRule,
   readPricingRuleForSource,
   readPriceSyncModeForSource,
+  readCatalogueStream,
 } from '@openlinker/core/identifier-mapping';
 import { JOB_ENQUEUE_TOKEN, type JobEnqueuePort } from '@openlinker/core/sync';
 import { PriceChangeEpisodeRepositoryPort } from '../../domain/ports/price-change-episode-repository.port';
@@ -66,6 +67,7 @@ import {
 } from '../../domain/types/price-change-block.types';
 import { IDestinationCurrencyResolutionService } from './destination-currency-resolution.service.interface';
 import type { IPriceChangeDetectionService } from './price-change-detection.service.interface';
+import { readMasterCatalogConnectionId } from './read-master-catalog-connection-id';
 
 @Injectable()
 export class PriceChangeDetectionService implements IPriceChangeDetectionService {
@@ -162,6 +164,15 @@ export class PriceChangeDetectionService implements IPriceChangeDetectionService
       // identical line per variant on a batch page — 300 lines for a
       // 100-product/3-variant page with one disabled destination, every
       // sweep tick.
+      return;
+    }
+
+    // #4710: the catalogue stream of this shop sends the price together with the rest of
+    // the product, so an episode would ask an operator to approve a price already sent.
+    if (
+      readCatalogueStream(connection.config).enabled &&
+      readMasterCatalogConnectionId(connection.config) === observation.sourceConnectionId
+    ) {
       return;
     }
 

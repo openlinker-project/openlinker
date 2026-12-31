@@ -9,6 +9,7 @@ import { POLISH_VOIVODESHIP_VALUES } from '../types/polish-voivodeship.types';
 import { INVOICE_TRIGGER_MODEL_VALUES } from '../types/invoice-trigger-model.types';
 import { writeTriggerModelForKind } from '../lib/resolve-trigger-model-for-kind';
 import { CatalogueModeValues, type CatalogueMode } from '../lib/catalogue-mode';
+import type { CatalogueStreamSetting } from '../lib/catalogue-stream';
 import { schemaMessage } from '../lib/schema-message';
 import {
   SHIPPING_CONFIG_KEY,
@@ -433,6 +434,10 @@ export const editConnectionSchema = z
     fulfilmentOwnedByDestination: z.boolean().nullable().optional(),
     // Product attributes without a mapping go to the shop too (#4711) - platform-neutral.
     sendUnmappedAttributes: z.boolean().nullable().optional(),
+    // Products of the main catalogue go to the shop by themselves (#4710) - platform-neutral.
+    catalogueStream: z
+      .object({ enabled: z.boolean(), status: z.enum(['draft', 'published']) })
+      .optional(),
     // "When the buyer pays later" (#3963) — platform-neutral.
     paymentWriteback: z
       .object({ mode: z.enum(['mark-paid', 'leave']), paidStateId: z.string() })
@@ -628,6 +633,11 @@ export type StructuredConfigPatch = {
    * deleted, for the same reason as `fulfilmentOwnedByDestination`.
    */
   sendUnmappedAttributes?: boolean | null;
+  /**
+   * Automatic publishing of the main catalogue - `config.catalogueStream` (#4710).
+   * Written whole, never deleted, for the same reason as `sendUnmappedAttributes`.
+   */
+  catalogueStream?: CatalogueStreamSetting;
   /**
    * "When the buyer pays later" (#3963) — flat `config.paymentWriteback`.
    * Platform-neutral. `paidStateId: ''` is written as `null` (the shop's own
@@ -1058,6 +1068,9 @@ export function mergeStructuredIntoConfig(
   }
   if (structured.sendUnmappedAttributes !== undefined) {
     next.sendUnmappedAttributes = structured.sendUnmappedAttributes === true;
+  }
+  if (structured.catalogueStream !== undefined) {
+    next.catalogueStream = { ...structured.catalogueStream };
   }
   // "When the buyer pays later" (#3963). Written whole, never deleted, so the
   // shallow-spread merge stays honest (see `rateLimit`).

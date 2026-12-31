@@ -512,6 +512,36 @@ export interface CatalogTrust {
   reconcileCycleOpen: boolean;
 }
 
+/** Automatic publishing of one shop (`GET /catalogue-stream/connections/:id`, #4710). */
+export interface CatalogueStreamOverview {
+  enabled: boolean;
+  /** The state a new product gets in the shop. */
+  status: 'draft' | 'published';
+  /** Why it cannot run on this connection. `null` when it can. */
+  blocker: 'shop-not-supported' | 'no-master-catalogue' | null;
+  /** Variants of the main catalogue: `total = sent + waiting + refused`. */
+  counts: { total: number; sent: number; waiting: number; refused: number };
+  /** Newest first, at most 50. */
+  refusals: CatalogueStreamRefusal[];
+}
+
+export interface CatalogueStreamRefusal {
+  productId: string;
+  variantId: string;
+  productName: string;
+  sku: string | null;
+  errors: { field: string | null; code: string; message: string }[];
+  refusedAt: string;
+}
+
+/** A shop that refused products sent to it automatically. */
+export interface CatalogueStreamAttention {
+  connectionId: string;
+  connectionName: string;
+  refused: number;
+  lastRefusedAt: string;
+}
+
 /**
  * Observed payment methods (#3775) - the gateway ids a connection's recent
  * orders carried, one block of `GET /payment-methods/observed`.

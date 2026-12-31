@@ -183,6 +183,34 @@ describe('PriceChangeDetectionService', () => {
     expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
   });
 
+  it('asks for no approval of a price the catalogue stream of the shop sends (#4710)', async () => {
+    const change = {
+      productVariantId: VARIANT_ID,
+      sourceConnectionId: SRC_ID,
+      sourceOldAmount: 350,
+      sourceNewAmount: 327,
+      sourceCurrency: 'PLN',
+    };
+    const config = { currency: 'PLN', masterCatalogConnectionId: SRC_ID, catalogueStream: { enabled: true } };
+    connections.get.mockResolvedValue(buildConnection(config));
+    await service.onMasterPriceChanged(change);
+    expect(episodes.upsertOpen).not.toHaveBeenCalled();
+  });
+
+  it('still asks for approval when the price comes from another master than the streamed one', async () => {
+    connections.get.mockResolvedValue(
+      buildConnection({ currency: 'PLN', masterCatalogConnectionId: 'other', catalogueStream: { enabled: true } })
+    );
+    await service.onMasterPriceChanged({
+      productVariantId: VARIANT_ID,
+      sourceConnectionId: SRC_ID,
+      sourceOldAmount: 350,
+      sourceNewAmount: 327,
+      sourceCurrency: 'PLN',
+    });
+    expect(episodes.upsertOpen).toHaveBeenCalled();
+  });
+
   it('sets blockReason: currency-mismatch and does not enqueue automatically, even if the pair is automatic', async () => {
     connections.get.mockResolvedValue(
       buildConnection({

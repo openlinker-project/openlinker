@@ -1,8 +1,8 @@
 /**
  * Base API Types
  *
- * The part of Base's wire format this plugin reads. Stock, reservations and
- * warehouse fields are left out on purpose: this connection reads no stock.
+ * The part of Base's wire format this plugin reads. Stock and reservations are read for
+ * one purpose, the quantity a new shop product opens with (#4710). They are not synced.
  *
  * Base is written in PHP, so a map that has no entries may arrive as `[]`, and a
  * number may arrive as a string (`"64.90"` beside `59.9` in one answer, seen
@@ -82,6 +82,10 @@ export interface BaselinkerProduct {
   readonly text_fields?: BaselinkerMap<unknown>;
   /** Photo URLs by position, 1 to 16. */
   readonly images?: BaselinkerMap<string>;
+  /** Units by warehouse id. */
+  readonly stock?: BaselinkerMap<BaselinkerNumber>;
+  /** Units already promised to orders, by warehouse id. Not taken off `stock`. */
+  readonly reservations?: BaselinkerMap<BaselinkerNumber>;
   /** Present only on a main product that has variants. */
   readonly variants?: BaselinkerMap<BaselinkerVariantEntry>;
 }

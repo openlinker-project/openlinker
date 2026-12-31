@@ -148,6 +148,60 @@
     "syncCapability": "Sync capability",
     "title": "Catalog replication"
   },
+  "catalogueStreamNotifier": {
+    "action": "See why",
+    "body": {
+      "one": "{n} product variant was not added or updated. Open the connection to see why.",
+      "other": "{n} product variants were not added or updated. Open the connection to see why."
+    },
+    "title": "Some products did not reach {shop}"
+  },
+  "catalogueStreamPanel": {
+    "counts": {
+      "refused": "Did not go through",
+      "sent": "In the shop",
+      "total": "In the catalog",
+      "waiting": "Waiting"
+    },
+    "countsNote": "Counted in product variants. New and changed products are checked every 10 minutes.",
+    "errorTitle": "Unable to load automatic publishing",
+    "loadingMessage": "Reading how many products reached the shop.",
+    "loadingTitle": "Loading automatic publishing",
+    "needsCatalog": "Nothing is sent, because no product catalog is linked to this shop. <link>Choose a catalog</link>.",
+    "off": "Off",
+    "offBody": "Products are published to this shop by hand. <link>Turn on automatic publishing</link> to send the whole catalog and its changes.",
+    "on": "On",
+    "reasons": {
+      "currencyMissing": "The product has a price without a currency in the catalog.",
+      "priceMissing": "The product has no price in the catalog. Add one there.",
+      "priceNotPositive": "The price comes out as 0 or less. Check it in the catalog and in the price rule of this connection.",
+      "shopTaxRateMissing": "The shop keeps prices without tax and has no single VAT rate for this product. Set the rate in the tax settings of the shop."
+    },
+    "refusedNote": "Each one is sent again when it changes in the catalog. If you fixed the cause in the shop or in the settings, send them again yourself.",
+    "refusedTitle": "Products that did not go through",
+    "resentBody": "They go out within about 10 minutes.",
+    "resentTitle": {
+      "one": "{n} variant will be sent again",
+      "other": "{n} variants will be sent again"
+    },
+    "retry": "Retry",
+    "sendAgain": "Send again",
+    "shownNewest": {
+      "one": "Only the newest one is shown.",
+      "other": "Only the newest {n} are shown."
+    },
+    "title": "Automatic publishing"
+  },
+  "catalogueStreamSection": {
+    "description": "OpenLinker adds every product of the linked catalog to this shop and updates it when the catalog changes.",
+    "draft": "Draft",
+    "heading": "Send products automatically",
+    "help": "Stock and visibility are set only when a product is added. Later changes leave them as they are in the shop. Products that are already in the shop stay as they are until they change in the catalog.",
+    "needsCatalog": "Choose the product catalog connection first.",
+    "newProducts": "New products",
+    "published": "Published",
+    "toggle": "Send the products of the catalog to this shop"
+  },
   "codCurrencySupport": {
     "description": "The carrier collects cash on delivery in these currencies.",
     "label": "Supported COD currencies"
@@ -1038,6 +1092,7 @@
     "sections": {
       "advanced": "Advanced",
       "buyerData": "Buyer data",
+      "catalogueStream": "Automatic publishing",
       "fulfilment": "Packing",
       "general": "General",
       "paymentMethods": "Payment kinds",

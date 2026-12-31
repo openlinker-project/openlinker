@@ -125,6 +125,28 @@ const SEO_DESCRIPTION_META_KEYS = ['_yoast_wpseo_metadesc', 'rank_math_descripti
 // unchanged re-publish creates no duplicate media. Old media stays in the library.
 const IMAGES_FINGERPRINT_META_KEY = '_openlinker_images';
 
+/**
+ * The status, unless the caller leaves an existing record's visibility to the shop
+ * (`keepShopState`, #4710). WooCommerce updates are partial, so an absent key changes
+ * nothing.
+ */
+function statusField(
+  cmd: PublishProductCommand,
+  exists: boolean,
+): Pick<WooCommerceProductPublishRequest, 'status'> {
+  if (exists && cmd.keepShopState === true) return {};
+  return { status: cmd.status === 'published' ? 'publish' : 'draft' };
+}
+
+/** The stock, under the same rule as {@link statusField}. */
+function stockFields(
+  cmd: PublishProductCommand,
+  exists: boolean,
+): Pick<WooCommerceProductPublishRequest, 'manage_stock' | 'stock_quantity'> {
+  if (exists && cmd.keepShopState === true) return {};
+  return { manage_stock: true, stock_quantity: cmd.stock };
+}
+
 function imagesFingerprint(urls: readonly string[]): string {
   return createHash('sha256').update(JSON.stringify(urls)).digest('hex');
 }
@@ -332,7 +354,7 @@ export class WooCommerceProductPublisherAdapter
       path,
       cmd.externalProductId,
     );
-    const body = this.buildProductBody(cmd, images);
+    const body = this.buildProductBody(cmd, images, isUpsert);
 
     this.logger.debug(
       `Publishing variant=${cmd.internalVariantId} connection=${this.connection.id} ` +
@@ -390,7 +412,7 @@ export class WooCommerceProductPublisherAdapter
       path,
       group.externalParentProductId,
     );
-    const body = this.buildParentVariableProductBody(cmd, group, images);
+    const body = this.buildParentVariableProductBody(cmd, group, images, isUpsert);
 
     this.logger.debug(
       `Publishing grouped parent groupId=${group.groupId} connection=${this.connection.id} ` +
@@ -433,7 +455,7 @@ export class WooCommerceProductPublisherAdapter
       path,
       cmd.externalProductId,
     );
-    const body = this.buildVariationBody(cmd, group, images);
+    const body = this.buildVariationBody(cmd, group, images, isUpsert);
 
     this.logger.debug(
       `Publishing variation variant=${cmd.internalVariantId} parent=${parentId} ` +
@@ -449,7 +471,10 @@ export class WooCommerceProductPublisherAdapter
       throw this.toPublishError(err, isUpsert, cmd.externalProductId);
     }
 
-    return { externalProductId: String(raw.id), status: cmd.status };
+    return {
+      externalProductId: String(raw.id),
+      status: raw.status === undefined ? cmd.status : this.fromWcStatus(raw.status),
+    };
   }
 
   /**
@@ -772,14 +797,14 @@ export class WooCommerceProductPublisherAdapter
   private buildProductBody(
     cmd: PublishProductCommand,
     images: string[] | null,
+    exists: boolean,
   ): Record<string, unknown> {
     const content = cmd.content;
     const typed: WooCommerceProductPublishRequest = {
       type: 'simple',
-      status: cmd.status === 'published' ? 'publish' : 'draft',
+      ...statusField(cmd, exists),
+      ...stockFields(cmd, exists),
       regular_price: String(cmd.price.amount),
-      manage_stock: true,
-      stock_quantity: cmd.stock,
     };
 
     // Truthy (not `!= null`) so an empty string is treated as absent, matching
@@ -840,11 +865,12 @@ export class WooCommerceProductPublisherAdapter
     cmd: PublishProductCommand,
     group: PublishProductVariantGroup,
     images: string[] | null,
+    exists: boolean,
   ): Record<string, unknown> {
     const content = cmd.content;
     const typed: WooCommerceProductPublishRequest = {
       type: 'variable',
-      status: cmd.status === 'published' ? 'publish' : 'draft',
+      ...statusField(cmd, exists),
     };
 
     if (content?.title != null) typed.name = content.title;
@@ -908,12 +934,12 @@ export class WooCommerceProductPublisherAdapter
     cmd: PublishProductCommand,
     group: PublishProductVariantGroup,
     images: string[] | null,
+    exists: boolean,
   ): Record<string, unknown> {
     const typed: WooCommerceVariationPublishRequest = {
-      status: cmd.status === 'published' ? 'publish' : 'draft',
+      ...statusField(cmd, exists),
+      ...stockFields(cmd, exists),
       regular_price: String(cmd.price.amount),
-      manage_stock: true,
-      stock_quantity: cmd.stock,
     };
 
     if (cmd.sku) typed.sku = cmd.sku;
@@ -1174,7 +1200,7 @@ export class WooCommerceProductPublisherAdapter
 
     if (err.statusCode >= 400 && err.statusCode < 500) {
       return new ProductPublishRejectedException(adapterKey, err.statusCode, [
-        { code: err.errorCode ?? 'woocommerce_rejected', message: err.message },
+        { code: err.errorCode ?? 'woocommerce_rejected', message: err.shopMessage ?? err.message },
       ]);
     }
     return err;

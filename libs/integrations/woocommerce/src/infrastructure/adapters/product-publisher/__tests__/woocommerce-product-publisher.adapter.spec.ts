@@ -339,6 +339,26 @@ describe('WooCommerceProductPublisherAdapter', () => {
       });
     });
 
+    it("should report the shop's own words when it gave any", async () => {
+      http.post.mockRejectedValue(
+        new WooCommerceHttpResponseException(
+          400,
+          'WooCommerce returned HTTP 400: https://shop.example/wp-json/wc/v3/products',
+          'woocommerce_product_image_upload_error',
+          'Error getting remote image https://cdn.example/a.jpg.',
+        ),
+      );
+
+      await expect(adapter.publishProduct(baseCommand())).rejects.toMatchObject({
+        errors: [
+          {
+            code: 'woocommerce_product_image_upload_error',
+            message: 'Error getting remote image https://cdn.example/a.jpg.',
+          },
+        ],
+      });
+    });
+
     it('should propagate a 5xx (not a terminal rejection)', async () => {
       const err = new WooCommerceHttpResponseException(503, 'Service unavailable');
       http.post.mockRejectedValue(err);
@@ -894,6 +914,58 @@ describe('WooCommerceProductPublisherAdapter', () => {
 
   // ADR-077: `cmd.price` is GROSS. A store that taxes and enters prices without
   // tax gets the net figure its own tax computation turns back into that gross.
+  describe('publishProduct with keepShopState (#4710)', () => {
+    const SHOP_OWNED = ['status', 'manage_stock', 'stock_quantity'];
+    const group = {
+      groupId: 'ol_product_1',
+      attributes: [{ name: 'Color', value: 'Red' }],
+      groupAttributeValues: { Color: ['Red', 'Blue'] },
+    };
+    const keep = (overrides: Partial<PublishProductCommand> = {}): PublishProductCommand =>
+      baseCommand({ keepShopState: true, ...overrides });
+
+    it('should write the stock and the status of a product it creates', async () => {
+      http.post.mockResolvedValue({ id: 10, status: 'publish' });
+
+      await adapter.publishProduct(keep());
+
+      expect(http.post.mock.calls[0][1]).toMatchObject({ status: 'publish', manage_stock: true, stock_quantity: 7 });
+    });
+
+    it('should leave both alone on a product that exists, and report the state the shop has', async () => {
+      http.put.mockResolvedValue({ id: 10, status: 'draft' });
+
+      const result = await adapter.publishProduct(keep({ externalProductId: '10' }));
+
+      const body = http.put.mock.calls[0][1] as Record<string, unknown>;
+      expect(SHOP_OWNED.filter((key) => key in body)).toEqual([]);
+      expect(body).toMatchObject({ name: 'Widget', regular_price: '19.99' });
+      expect(result.status).toBe('draft');
+    });
+
+    it('should give a new variation its stock and leave its existing parent visible or hidden', async () => {
+      http.put.mockResolvedValue({ id: 500, status: 'draft' });
+      http.post.mockResolvedValue({ id: 501, status: 'publish' });
+
+      await adapter.publishProduct(keep({ variantGroup: { ...group, externalParentProductId: '500' } }));
+
+      expect(http.put.mock.calls[0][1]).not.toHaveProperty('status');
+      expect(http.post.mock.calls[0][1]).toMatchObject({ status: 'publish', stock_quantity: 7 });
+    });
+
+    it('should leave the stock and the status of an existing variation alone', async () => {
+      http.put.mockResolvedValue({ id: 501, status: 'publish' });
+
+      await adapter.publishProduct(
+        keep({ externalProductId: '501', variantGroup: { ...group, externalParentProductId: '500' } }),
+      );
+
+      for (const [, body] of http.put.mock.calls) {
+        expect(SHOP_OWNED.filter((key) => key in (body as Record<string, unknown>))).toEqual([]);
+      }
+    });
+  });
+
   describe('publishProduct — price basis (ADR-077)', () => {
     const POLISH_RATES: Record<string, WooCommerceTaxRate[]> = {
       standard: [{ country: 'PL', rate: '23.0000' }],

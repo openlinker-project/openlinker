@@ -995,6 +995,33 @@ describe('PrestashopProductPublisherAdapter', () => {
       );
     });
 
+    it.each([
+      ['JSON', { images: [{ id: '7' }] }],
+      ['XML', { images: { image: { id: '7' } } }],
+    ])('should upload no photo to an existing product that has one (%s answer, #4710)', async (_shape, associations) => {
+      withDefaultStockMock(client);
+      client.updateResource.mockResolvedValue({ id: '42', active: '1' });
+      client.getResource.mockResolvedValue({ id: '42', associations });
+
+      await adapter.publishProduct(
+        baseCommand({ externalProductId: '42', content: { title: 'Widget', imageUrls: ['https://cdn.example/a.jpg'] } }),
+      );
+
+      expect(client.uploadImage).not.toHaveBeenCalled();
+    });
+
+    it('should upload the photos of an existing product that has none', async () => {
+      withDefaultStockMock(client);
+      client.updateResource.mockResolvedValue({ id: '42', active: '1' });
+      client.getResource.mockResolvedValue({ id: '42', associations: { images: '' } });
+
+      await adapter.publishProduct(
+        baseCommand({ externalProductId: '42', content: { title: 'Widget', imageUrls: ['https://cdn.example/a.jpg'] } }),
+      );
+
+      expect(client.uploadImage).toHaveBeenCalledTimes(1);
+    });
+
     it('should not call client.uploadImage when no imageUrls provided', async () => {
       client.createResource.mockResolvedValue({ id: '1', active: '1' });
       withDefaultStockMock(client);

@@ -123,6 +123,7 @@ describe('SchedulerService', () => {
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_CATALOGUE_STREAM_CRON',
         'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
@@ -381,6 +382,8 @@ describe('SchedulerService', () => {
         'reservation-shortfall-sweep',
         'returns-orphan-reconcile',
         'sales-document-batch-tick',
+        // Capability-scoped: one pass per ProductPublisher connection (#4710).
+        'shop-catalogue-stream',
         'stale-offer-pause-sweep',
         'stale-shop-product-pause-sweep',
       ]);
@@ -597,6 +600,7 @@ describe('SchedulerService', () => {
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_CATALOGUE_STREAM_CRON',
         'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
@@ -701,6 +705,7 @@ describe('SchedulerService', () => {
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_CATALOGUE_STREAM_CRON',
         'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
@@ -802,6 +807,7 @@ describe('SchedulerService', () => {
         // must register its cron key here, in order.
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_CATALOGUE_STREAM_CRON',
         'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
@@ -1016,6 +1022,7 @@ describe('SchedulerService', () => {
       const cronKeys = [
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',
         'OL_BUYER_MESSAGES_POLL_CRON',
+        'OL_CATALOGUE_STREAM_CRON',
         'OL_FISCAL_RECONCILE_CRON',
         'OL_INVENTORY_PROVENANCE_BACKFILL_CRON',
         'OL_AUTOMATION_DEADLINE_SWEEP_CRON',

@@ -538,6 +538,20 @@ export type {
   RecordListingSaleHoldInput,
 } from './domain/types/listing-sale-hold.types';
 export type { IListingSaleStatusService } from './application/interfaces/listing-sale-status.service.interface';
+// Master catalogue to a shop without an operator's click (#4710)
+export type { ICatalogueStreamService } from './application/interfaces/catalogue-stream.service.interface';
+export { CatalogueStreamBlockerValues } from './domain/types/catalogue-stream.types';
+export type {
+  CatalogueStreamAttention,
+  CatalogueStreamBlocker,
+  CatalogueStreamCounts,
+  CatalogueStreamCursor,
+  CatalogueStreamOverview,
+  CatalogueStreamRefusal,
+  CatalogueStreamRefusalSummary,
+  CatalogueStreamRunInput,
+  CatalogueStreamRunResult,
+} from './domain/types/catalogue-stream.types';
 export type {
   ListingSaleState,
   ListingSaleRow,

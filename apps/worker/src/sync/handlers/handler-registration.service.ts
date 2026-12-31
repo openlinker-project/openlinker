@@ -63,6 +63,7 @@ import { PickupPointRefreshHandler } from './pickup-point-refresh.handler';
 import { ShopProductPublishHandler } from './shop-product-publish.handler';
 import { AutomationTriggerDeadlineSweepHandler } from './automation-trigger-deadline-sweep.handler';
 import { ShopProductStatusSyncHandler } from './shop-product-status-sync.handler';
+import { ShopCatalogueStreamHandler } from './shop-catalogue-stream.handler';
 import { DestinationTaxonomySyncHandler } from './destination-taxonomy-sync.handler';
 import { InvoicingIssueHandler } from './invoicing-issue.handler';
 import { InvoicingMarketplaceUploadHandler } from './invoicing-marketplace-upload.handler';
@@ -144,6 +145,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly shopProductPublishHandler: ShopProductPublishHandler,
     private readonly automationTriggerDeadlineSweepHandler: AutomationTriggerDeadlineSweepHandler,
     private readonly shopProductStatusSyncHandler: ShopProductStatusSyncHandler,
+    private readonly shopCatalogueStreamHandler: ShopCatalogueStreamHandler,
     private readonly destinationTaxonomySyncHandler: DestinationTaxonomySyncHandler,
     private readonly invoicingIssueHandler: InvoicingIssueHandler,
     private readonly invoicingMarketplaceUploadHandler: InvoicingMarketplaceUploadHandler,
@@ -602,6 +604,13 @@ export class HandlerRegistrationService implements OnModuleInit {
       'automation.trigger.deadlineSweep',
       this.automationTriggerDeadlineSweepHandler,
       'bulk',
+    );
+    // Catalogue to shop, one pass per connection (#4710). `fan-out`: it reads locally and
+    // enqueues the publishes, like `master.product.syncAll`.
+    this.handlerRegistry.register(
+      'shop.catalogue.stream',
+      this.shopCatalogueStreamHandler,
+      'fan-out'
     );
     // Register shop product status-sync handler (#1845)
     this.handlerRegistry.register(

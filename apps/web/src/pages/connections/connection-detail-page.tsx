@@ -12,6 +12,7 @@ import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
+import { CatalogueStreamPanel } from '../../features/connections/components/catalogue-stream-panel';
 import { OAuthReauthBanner } from '../../features/connections/components/oauth-reauth-banner';
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
@@ -840,6 +841,9 @@ export function ConnectionDetailPage(): ReactElement {
                   <CatalogTrustPanel connectionId={connection.id} />
                 ) : null}
               </div>
+              {connection.enabledCapabilities.includes('ProductPublisher') ? (
+                <CatalogueStreamPanel connectionId={connection.id} />
+              ) : null}
             {/* #2407 — install-wide precondition, rendered here because this is
                 where routing gets switched on. Deliberately not capability-gated:
                 the claim lives in config, and `enabledCapabilities` is stamped at

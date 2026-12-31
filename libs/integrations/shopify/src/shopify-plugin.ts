@@ -66,6 +66,7 @@ export const shopifyAdapterManifest: AdapterMetadata = {
   adapterKey: SHOPIFY_ADAPTER_KEY,
   // The shop can restock a return handled in its own admin (#4624).
   restocksOnSourceReturn: true,
+  acceptsCatalogueStream: true,
   platformType: SHOPIFY_PLATFORM_TYPE,
   // A capability name enters this list together with the adapter that delivers it.
   supportedCapabilities: [

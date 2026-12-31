@@ -36,8 +36,16 @@ export interface ShopProductPublishPayloadV1 {
   internalVariantId: string;
   /** Target publication state (draft vs published). */
   status: PublishProductStatus;
-  /** Stock quantity, as a product/variant field on the shop. */
-  stock: number;
+  /**
+   * Stock quantity, as a product/variant field on the shop. Absent only with
+   * `keepShopState`: a new shop product then opens with the master's own quantity.
+   */
+  stock?: number;
+  /**
+   * `true` writes the stock and the status only on a shop record this publish creates
+   * (#4710). Set by the catalogue stream.
+   */
+  keepShopState?: boolean;
   /** Optional explicit price; when omitted the builder falls back to master product. */
   price?: { amount: number; currency: string };
   /**
@@ -113,4 +121,11 @@ export interface ShopProductStatusSyncPayloadV1 {
   limit?: number;
   /** Optional cursor-key override for the persisted scan offset. */
   cursorKey?: string;
+}
+
+/** Payload for `shop.catalogue.stream` (#4710): one pass for the job's own connection. */
+export interface ShopCatalogueStreamPayloadV1 {
+  schemaVersion: 1;
+  /** Most publishes the pass may start. The handler's default when absent. */
+  limit?: number;
 }

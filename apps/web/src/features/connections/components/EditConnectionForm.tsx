@@ -40,6 +40,7 @@ import {
 import { RateLimitSection } from './rate-limit-section';
 import { StockAndPricingSection } from './stock-and-pricing-section';
 import { FulfilmentOwnershipSection } from './fulfilment-ownership-section';
+import { CatalogueStreamSection } from './catalogue-stream-section';
 import { UnmappedAttributesSection } from './unmapped-attributes-section';
 import { PaymentWritebackSection } from './payment-writeback-section';
 import { ChannelShippingSummarySection } from './channel-shipping-summary-section';
@@ -48,6 +49,7 @@ import { CarrierNoticeSection } from './carrier-notice-section';
 import { BuyerDataSection, readBuyerDataSettings } from '../../buyer-data';
 import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shipping-notice-moment';
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
+import { readCatalogueStream } from '../lib/catalogue-stream';
 import { readSendUnmappedAttributes } from '../lib/unmapped-attributes';
 import { PaymentMethodsLinkSection } from './payment-methods-link-section';
 import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
@@ -612,6 +614,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
       // Product attributes without a mapping go to the shop too (#4711) - platform-neutral.
       sendUnmappedAttributes: readSendUnmappedAttributes(connection.config),
+      // Products of the main catalogue go to the shop by themselves (#4710) - platform-neutral.
+      catalogueStream: readCatalogueStream(connection.config),
       // "When the buyer pays later" (#3963) — platform-neutral.
       paymentWriteback: readPaymentWritebackForm(connection.config),
       // When a sales channel gets the tracking number (#4465).
@@ -875,6 +879,17 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
     const merged = mergeStructuredIntoConfig(parsed, {
       sendUnmappedAttributes: form.getValues('sendUnmappedAttributes'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
+  // #4710 - re-serialize `config.catalogueStream` into configText. Same shape as
+  // `syncFulfilmentOwnershipToJson`: the section sets the value FIRST.
+  function syncCatalogueStreamToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      catalogueStream: form.getValues('catalogueStream'),
     });
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
@@ -1268,6 +1283,27 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       />
     ),
   });
+
+  // #4710 - a shop that already has the setting on keeps the section, so it can be
+  // turned off whatever the adapter list says.
+  const followsCatalogue =
+    (
+      adaptersQuery.data?.find(({ adapterKey }) => adapterKey === connection.adapterKey) ??
+      findPlatformAdapter(adaptersQuery.data, connection.platformType)
+    )?.acceptsCatalogueStream === true || readCatalogueStream(connection.config).enabled;
+  if (connection.enabledCapabilities.includes('ProductPublisher') && followsCatalogue) {
+    sections.push({
+      id: 'catalogue-stream',
+      label: copy.sections.catalogueStream,
+      children: (
+        <CatalogueStreamSection
+          form={form}
+          configIsParseable={configIsParseable}
+          syncCatalogueStreamToJson={syncCatalogueStreamToJson}
+        />
+      ),
+    });
+  }
 
   // #4711 - only a shop products are published to reads the setting.
   if (connection.enabledCapabilities.includes('ProductPublisher')) {

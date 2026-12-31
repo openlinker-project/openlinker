@@ -243,6 +243,13 @@ The publisher/offer-manager enforce these correctness rules (#1846):
   never sent on upsert, so a re-publish never clears a gallery. Replaced media
   stays in the WordPress library.
 
+- **Stock and visibility of an existing product (#4710).** A publish with
+  `keepShopState` (automatic publishing of the main catalogue) sends the stock
+  and the `publish` / `draft` status only for a record it creates. An update
+  leaves both as they are in the store. It is decided per record: a new
+  variation under an existing parent gets its stock, and the parent keeps its
+  status. A publish from the wizard writes both, as before.
+
 ## Documentation
 
 - [docs/setup-guide.md](./docs/setup-guide.md) — setup guide

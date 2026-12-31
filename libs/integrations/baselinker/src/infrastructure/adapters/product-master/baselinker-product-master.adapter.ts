@@ -3,12 +3,14 @@
  *
  * Implements the READ side of `ProductMasterPort` over one Base catalogue. Base is
  * never written to: every write throws `BaselinkerNotSupportedException`, and the
- * HTTP client can only express `get*` methods. No stock is read.
+ * HTTP client can only express `get*` methods.
  *
- * Also implements two guard-only rungs, never advertised in the manifest:
+ * Also implements three guard-only rungs, never advertised in the manifest:
  *   - `BulkProductReader` - a sweep page of 100 products costs one call for the
  *     products and one per 100 variants.
  *   - `ProductTaxRateReader` - Base keys the rate on the product.
+ *   - `OpeningStockReader` - the quantity a new shop product opens with (#4710). It is
+ *     read when that product is created and never again: this is no stock sync.
  *
  * `ModifiedProductLister` is not implemented: `getInventoryProductsList` has no
  * "changed since" filter, so changes are found by the full sweep.
@@ -23,6 +25,7 @@
 import type {
   BulkProductReader,
   Category,
+  OpeningStockReader,
   Product,
   ProductCreate,
   ProductFilters,
@@ -31,6 +34,7 @@ import type {
   ProductUpdate,
   ProductVariant,
   ProductVariantCreate,
+  ReadOpeningStockInput,
   ReadProductTaxRateInput,
   TaxRateResolution,
 } from '@openlinker/core/products';
@@ -42,7 +46,7 @@ import { BASELINKER_LIST_PAGE_SIZE } from '../../../baselinker.constants';
 import { BaselinkerNetworkError } from '../../../domain/exceptions/baselinker-network.error';
 import { BaselinkerNotMappedException } from '../../../domain/exceptions/baselinker-not-mapped.exception';
 import { BaselinkerNotSupportedException } from '../../../domain/exceptions/baselinker-not-supported.exception';
-import { baselinkerEntries } from '../../../domain/policies/baselinker-wire.policy';
+import { baselinkerEntries, sumBaselinkerNumbers } from '../../../domain/policies/baselinker-wire.policy';
 import type { BaselinkerProduct } from '../../../domain/types/baselinker-api.types';
 import type { BaselinkerResolvedConfig } from '../../../domain/types/baselinker-config.types';
 import type { BaselinkerHttpClient } from '../../http/baselinker-http-client';
@@ -69,7 +73,7 @@ import type { BaselinkerReferenceReader } from '../../readers/baselinker-referen
 const DEFAULT_WINDOW = 100;
 
 export class BaselinkerProductMasterAdapter
-  implements ProductMasterPort, BulkProductReader, ProductTaxRateReader
+  implements ProductMasterPort, BulkProductReader, ProductTaxRateReader, OpeningStockReader
 {
   private readonly logger = new Logger(BaselinkerProductMasterAdapter.name);
 
@@ -251,6 +255,30 @@ export class BaselinkerProductMasterAdapter
     const externalId = await this.resolveExternalId(input.productId);
     const raw = await this.products.readProduct(externalId, input.productId);
     return mapBaselinkerTaxRate(raw.tax_rate);
+  }
+
+  /**
+   * Stock of every warehouse of the catalogue, less what Base has reserved for orders.
+   * A variant is a product row of its own; a product without variants answers from its
+   * own row, whose synthetic variant id is no Base id.
+   */
+  async readOpeningStock(input: ReadOpeningStockInput): Promise<number | null> {
+    const externalId = await this.resolveExternalId(input.productId);
+    const product = await this.products.readProduct(externalId, input.productId);
+    const variants = await this.products.readVariants(product);
+    let row: BaselinkerProduct | undefined = product;
+    if (variants.size > 0) {
+      const mappings = await this.identifierMapping.getExternalIds(
+        CORE_ENTITY_TYPE.ProductVariant,
+        input.variantId,
+      );
+      const variantId = mappings.find((m) => m.connectionId === this.connectionId)?.externalId;
+      row = variantId === undefined ? undefined : variants.get(variantId);
+    }
+    const stock = sumBaselinkerNumbers(row?.stock);
+    return stock === null
+      ? null
+      : Math.max(0, Math.floor(stock - (sumBaselinkerNumbers(row?.reservations) ?? 0)));
   }
 
   /**

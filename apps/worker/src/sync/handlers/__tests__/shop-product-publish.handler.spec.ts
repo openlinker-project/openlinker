@@ -74,6 +74,14 @@ describe('ShopProductPublishHandler', () => {
     expect(result).toEqual({ outcome: 'ok' });
   });
 
+  it('should accept a payload without stock when the shop keeps its own state (#4710)', async () => {
+    await handler.execute(createJob({ ...validPayload, stock: undefined, keepShopState: true }));
+
+    expect(execution.executePublish).toHaveBeenCalledWith(
+      expect.objectContaining({ stock: undefined, keepShopState: true }),
+    );
+  });
+
   it('should not advance any batch for a V1 (single) payload', async () => {
     await handler.execute(createJob(validPayload));
     expect(bulkProgress.advanceBatchStatus).not.toHaveBeenCalled();
@@ -124,6 +132,8 @@ describe('ShopProductPublishHandler', () => {
     ['unsupported schemaVersion', { ...validPayload, schemaVersion: 2 }],
     ['missing internalVariantId', { ...validPayload, internalVariantId: '' }],
     ['invalid stock', { ...validPayload, stock: -1 }],
+    ['missing stock', { ...validPayload, stock: undefined }],
+    ['invalid stock beside keepShopState', { ...validPayload, stock: -1, keepShopState: true }],
     ['invalid status', { ...validPayload, status: 'active' }],
   ])('should reject %s', async (_label, payload) => {
     await expect(handler.execute(createJob(payload))).rejects.toBeInstanceOf(SyncJobExecutionError);

@@ -140,6 +140,8 @@ export const JobTypeValues = [
   'shop.product.publish',
   // Steady-state shop product-status reconcile (#1845).
   'shop.product.statusSync',
+  // One pass of the master catalogue to a shop that follows it (#4710).
+  'shop.catalogue.stream',
 
   // Shipping (core-owned; capability-scoped, executed by worker)
   'shipping.pickupPoint.refreshFrequent',
@@ -469,6 +471,7 @@ export const ConnectionWideJobTypeValues = [
   'master.product.reconcile',
   'master.inventory.syncAll',
   'shop.product.statusSync',
+  'shop.catalogue.stream',
   'shipping.pickupPoint.refreshFrequent',
   'invoicing.regulatoryStatus.reconcile',
   'invoicing.offlineSubmission.resubmit',

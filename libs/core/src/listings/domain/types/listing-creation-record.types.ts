@@ -37,7 +37,9 @@ export interface ShopPublishRequestSnapshot {
   /** Target publication state (draft vs published). */
   status: PublishProductStatus;
   /** Stock quantity as a product/variant field on the shop. */
-  stock: number;
+  stock?: number;
+  /** Set when `stock` and `status` were opening values only (#4710). */
+  keepShopState?: boolean;
   /** Explicit price; omitted when the builder should fall back to master. */
   price?: { amount: number; currency: string };
   /** Destination category ids resolved upstream. Omitted when deferred/manual. */

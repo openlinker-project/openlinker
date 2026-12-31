@@ -1,7 +1,7 @@
 # Base - setup guide
 
-OpenLinker reads the products of a Base (formerly BaseLinker) catalogue. It does not read stock or orders, and it
-changes nothing in Base.
+OpenLinker reads the products of a Base (formerly BaseLinker) catalogue. It does not follow stock, it does not read
+orders, and it changes nothing in Base.
 
 ## 1. Get the API token
 
@@ -60,6 +60,21 @@ Shopify product that is already published keeps its old choices and refuses the 
 - A bundle is read as an ordinary product.
 - A product you delete in Base is marked as deleted in OpenLinker, and its offers are paused. OpenLinker checks
   about 100 products per hour for this, so on a large catalogue it takes time.
+
+## Send the catalogue to a shop
+
+OpenLinker can add every product of Base to a WooCommerce or Shopify shop, and update it when it changes in Base.
+
+1. Open the connection of the shop and choose **Edit connection**.
+2. Set **Product catalog connection** to the Base connection.
+3. Under **Automatic publishing**, turn on **Send the products of the catalog to this shop**.
+4. Choose whether new products are **Published** or a **Draft**, and save.
+
+A new product gets the stock it has in Base at that moment. After that the shop keeps its own stock: OpenLinker
+does not bring later changes from Base, and it does not report sales in the shop to Base. If you sell the same units
+in both places, correct the stock yourself.
+
+The **Health** tab of the connection shows how many products are in the shop and why some did not go through.
 
 ## Common questions
 

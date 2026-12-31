@@ -28,6 +28,18 @@ export function parsePositiveBaselinkerNumber(raw: unknown): number | undefined 
   return value !== undefined && value > 0 ? value : undefined;
 }
 
+/** The sum of a PHP map of numbers, or `null` when it holds none. */
+export function sumBaselinkerNumbers(map: BaselinkerMap<unknown> | null | undefined): number | null {
+  let sum: number | null = null;
+  for (const [, raw] of baselinkerEntries(map)) {
+    const value = parseBaselinkerNumber(raw);
+    if (value !== undefined) {
+      sum = (sum ?? 0) + value;
+    }
+  }
+  return sum;
+}
+
 /** Trimmed text, or `null` when there is none. */
 export function nonBlank(raw: unknown): string | null {
   if (typeof raw !== 'string' && typeof raw !== 'number') {
