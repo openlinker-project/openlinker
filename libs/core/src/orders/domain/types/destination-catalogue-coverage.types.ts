@@ -11,11 +11,12 @@
  *
  * "Knows" is deliberately the WIDEST reading, so the rule can only ever skip a
  * create that was certain to fail. Adapters disagree on which mapping they
- * need (PrestaShop and Subiekt read `Product`, WooCommerce `Product` and
- * `ProductVariant`, Shoper `ProductVariant`), and a publish leaves `ShopProduct`
- * / `ShopProductVariant` behind instead. Any of them on the destination counts.
- * A published-but-unresolvable product therefore still fails loudly rather
- * than disappearing behind a neutral skip.
+ * need (Subiekt reads `Product`, PrestaShop `Product` and then a published
+ * `ShopProduct`, WooCommerce `Product` and `ProductVariant`, Shoper
+ * `ProductVariant`), and a publish leaves `ShopProduct` / `ShopProductVariant`
+ * behind. Any of them on the destination counts. A published product that an
+ * adapter cannot resolve therefore still fails loudly rather than disappearing
+ * behind a neutral skip.
  *
  * Mixed orders (some lines known, some not) are NOT covered by the skip: they
  * stay an explicit failure, because a partial order on a destination is worse

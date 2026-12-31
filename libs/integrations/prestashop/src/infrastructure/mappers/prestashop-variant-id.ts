@@ -23,3 +23,26 @@ export function toPrestashopProductAttributeId(raw: string | number | undefined)
   const parsed = typeof raw === 'string' ? Number.parseInt(raw, 10) : raw;
   return Number.isNaN(parsed) ? 0 : parsed;
 }
+
+/**
+ * The PrestaShop product id of an order line.
+ *
+ * The map is keyed by the OpenLinker product id when the shop's own catalogue
+ * holds the product. A variant OpenLinker published as a shop product of its
+ * own is keyed by the OpenLinker variant id instead, because two variants of
+ * one product can then be two different shop products (#4773). The variant key
+ * is asked first; the two id families are distinctly prefixed, so they never
+ * collide in one map.
+ *
+ * Shared by the cart mapper and the price-pinning path, for the same reason as
+ * {@link toPrestashopProductAttributeId}.
+ */
+export function externalProductIdOfLine(
+  item: { productId: string; variantId?: string },
+  externalProductIds: ReadonlyMap<string, string | number>
+): string | number | undefined {
+  return (
+    (item.variantId !== undefined ? externalProductIds.get(item.variantId) : undefined) ??
+    externalProductIds.get(item.productId)
+  );
+}

@@ -44,6 +44,18 @@ compares it with those two configuration keys. A pack line or a legacy `depends_
 as does any read failure, and an adapter that created no order (core also asks after a skipped create) answers
 `false` too - the order's holds then stay until dispatch, an under-sell and never an oversell.
 
+The order processor finds the shop product of each order line in this sequence:
+
+1. The `Product` and `ProductVariant` mappings that the catalogue sync of this shop wrote. A product that the shop had
+   before OpenLinker uses them.
+2. The `ShopProduct` mapping that a publish to this shop wrote for the variant: `{productId}:{combinationId}` for a
+   combination, or a product id for a variant that is a product of its own. Two variants of one product can be two shop
+   products, so each line gets its own product.
+
+A line that neither mapping knows is refused (`Product not found in PrestaShop`). A line without a variant cannot use the
+publish mapping, because the base product of a product with a choice is not the item that the buyer ordered. The adapter
+finds the lines before it creates a guest customer, so a refused order leaves no customer in the shop.
+
 ### What a publish writes
 
 `ProductPublisher` writes a product without variants as one simple product. It writes a product with variants as one

@@ -498,6 +498,37 @@ describe('PrestashopOrderMapper', () => {
       ]);
     });
 
+    it('should send each published variant to its own shop product (#4773)', () => {
+      // Two variants of one product that were published as two shop products:
+      // their shop product is stored under the variant id, not the product id.
+      const order: OrderCreate = {
+        ...mockOrderCreate,
+        items: [
+          { id: 'a', productId: 'ol_product_1', variantId: 'ol_variant_1', quantity: 1, price: 19.99, sku: 'S' },
+          { id: 'b', productId: 'ol_product_1', variantId: 'ol_variant_2', quantity: 1, price: 19.99, sku: 'M' },
+        ],
+      };
+
+      const result = mapper.mapCartCreate(
+        order,
+        '100',
+        new Map<string, string | number>([
+          ['ol_variant_1', '71'],
+          ['ol_variant_2', '72'],
+        ]),
+        new Map<string, string | number>(),
+        '200',
+        '201',
+        '1',
+        '1'
+      ) as { associations: { cart_rows: { cart_row: Array<Record<string, unknown>> } } };
+
+      expect(result.associations.cart_rows.cart_row).toEqual([
+        { id: 1, id_product: '71', id_product_attribute: 0, quantity: 1 },
+        { id: 2, id_product: '72', id_product_attribute: 0, quantity: 1 },
+      ]);
+    });
+
     it('should map cart with all required fields', () => {
       const externalProductIds = new Map<string, string | number>([['ol_product_1', '10']]);
       const externalVariantIds = new Map<string, string | number>([['ol_variant_1', '5']]);
