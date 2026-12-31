@@ -1,7 +1,7 @@
 # InPost Von Halsky (InPost Buy) setup guide
 
-How to connect an InPost Von Halsky store to OpenLinker, link its offers, keep their stock correct and
-handle its orders.
+How to connect an InPost Von Halsky store to OpenLinker, create and link its offers, keep their stock correct
+and handle its orders.
 
 Von Halsky is a sales channel only. Products and stock come from your shop or your ERP.
 
@@ -9,7 +9,7 @@ OpenLinker has two InPost connections. They do different work, and most sellers 
 
 | Name in OpenLinker | What it does |
 |---|---|
-| *InPost Buy - sales in the InPost app* | This guide. It keeps the stock of your InPost offers up to date and imports their orders. |
+| *InPost Buy - sales in the InPost app* | This guide. It creates your InPost offers, keeps their stock up to date and imports their orders. |
 | *InPost - shipping labels* | Buys InPost labels through ShipX. |
 
 ## Before you start
@@ -94,7 +94,36 @@ An offer stays unlinked when:
 - two variants in the catalog have the same EAN;
 - it is `CLOSED` or `REJECTED` in InPost.
 
-## 4. Keep a stock reserve
+## 4. Create offers from OpenLinker
+
+1. Open *Listings* and select *Create offer*.
+2. Select the products and the InPost Buy connection.
+3. On the review step, choose an InPost category for each product that has none.
+4. Fix each row that has a problem. Select the problem to open the field.
+5. Publish.
+
+Each variant becomes one InPost offer. InPost needs for each one:
+
+| Requirement | Where to fix it |
+|---|---|
+| A title of at most 150 characters | In the row editor |
+| A description in Polish with at least 100 characters. Formatting is removed | In the row editor, or in your shop |
+| At least one image with a public `https` address | In the row editor, or in your shop |
+| A brand, in the parameter *Marka* | In the row editor, or with an attribute rule for all products |
+| The required attributes of the category | In the row editor, or with an attribute rule |
+| An EAN, or a manufacturer number in *Numer producenta (MPN)* | In the row editor |
+| A tax rate in percent | In your shop. InPost documents no rate for goods without VAT, so create those offers in the Merchant Portal |
+
+What happens after you publish:
+
+- InPost shows a new offer after up to some minutes. Until then the offer is *Activating*.
+- InPost then reviews the offer. OpenLinker waits about 9 minutes. After that, the batch page shows the offer
+  as failed with the code `POLL_TIMEOUT`, although InPost can still publish it. Look at the offer status on the
+  listings page before you try again. A second try does not make a second offer.
+- When InPost rejects an offer, the listings page shows its reason next to the product.
+- When a variant has a closed InPost offer with the same EAN, OpenLinker reopens that offer.
+
+## 5. Keep a stock reserve
 
 On the connection page, open *Stock and price on this destination* and set *Units to hold back*.
 
@@ -102,12 +131,12 @@ InPost warns that a lower stock may not stop a purchase that is already in progr
 you from selling an item twice. To stop the sale of an offer at once, close the offer in the InPost
 Merchant Portal.
 
-## 5. Choose where orders start
+## 6. Choose where orders start
 
 The form asks which orders OpenLinker imports: only new ones, the ones from a date, or all of them. OpenLinker
 reads orders by their last change. An older order that changed after your date also comes in.
 
-## 6. Send orders with InPost labels
+## 7. Send orders with InPost labels
 
 InPost links a parcel to its order by itself. OpenLinker cannot send a tracking number to InPost Buy. The
 link works only when both are true:
@@ -121,7 +150,7 @@ A parcel with another carrier does not show on the InPost order.
 Mail to this address reaches the buyer. With `OL_STORE_PII=false`, OpenLinker does not store the email, so it
 cannot create a label automatically. Create the label by hand, with the email that InPost has for this order.
 
-## 7. Close an order that you cannot send
+## 8. Close an order that you cannot send
 
 InPost does not allow anyone to cancel a paid order. Refund it instead.
 

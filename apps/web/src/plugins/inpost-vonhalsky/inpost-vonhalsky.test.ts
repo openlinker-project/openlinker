@@ -10,6 +10,7 @@ import { setActiveLocale } from '../../shared/i18n/active-locale';
 import { inpostPlugin } from '../inpost';
 import { plugins } from '../index';
 import { inpostVonHalskyPlugin } from './index';
+import { vonHalskyOfferValidation } from './vonhalsky-offer-validation';
 
 describe('inpostVonHalskyPlugin', () => {
   it('should be registered under the platform type of the API plugin', () => {
@@ -39,6 +40,11 @@ describe('inpostVonHalskyPlugin', () => {
     expect(inpostVonHalskyPlugin.platform?.connectionConfig).toBeDefined();
     expect(inpostVonHalskyPlugin.platform?.CredentialsPanel).toBeDefined();
     expect(inpostVonHalskyPlugin.platform?.describeTestFailure).toBeDefined();
+  });
+
+  it('should offer listing from OpenLinker with its own row checks', () => {
+    expect(inpostVonHalskyPlugin.platform?.offerValidation).toBe(vonHalskyOfferValidation);
+    expect(inpostVonHalskyPlugin.platform?.supportsListingEdit).toBe(true);
   });
 
   it.each([

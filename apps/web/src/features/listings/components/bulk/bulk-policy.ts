@@ -174,6 +174,9 @@ export function stockPolicyEquals(a: StockPolicy, b: StockPolicy): boolean {
   return true;
 }
 
+/** What the submit would carry for a row beside its title, price and stock (#4694). */
+export type RowContent = Pick<OfferRowValidationInput, 'description' | 'imageUrls' | 'taxRate'>;
+
 export interface ComputeBlockersInput {
   hasVariant: boolean;
   /**
@@ -228,6 +231,8 @@ export interface ComputeBlockersInput {
    * length rule can reject.
    */
   effectiveTitle?: string;
+  /** Description, images and tax rate of the row (#4694). Omitted ⇒ not known, so not checked. */
+  content?: RowContent;
   /**
    * Per-platform row validator (#1096) - the resolved connection's
    * `offerValidation.validateRow`. When present, its returned blocker ids are
@@ -394,6 +399,7 @@ export function computeBlockers(input: ComputeBlockersInput): BulkRowBlocker[] {
         needsProductParameters: input.bundle ? false : computeNeedsProductParameters(input),
         willLinkProductCard: input.willLinkProductCard ?? false,
         title: input.effectiveTitle ?? '',
+        ...input.content,
         categoryParameters: input.categoryParameters,
         suppliedParameters: effectiveSuppliedParameters(
           input.suppliedParameters,
@@ -672,11 +678,34 @@ export function defaultImagesForVariant(
  * trips `erli:missing-image`.
  */
 export function imageCountForVariant(row: BulkWizardRow, variant: BulkVariantRow): number {
+  return imageUrlsForVariant(row, variant).length;
+}
+
+function imageUrlsForVariant(row: BulkWizardRow, variant: BulkVariantRow): string[] {
   const override = variant.override.overrides?.imageUrls;
-  if (Array.isArray(override)) {
-    return nonBlankUrls(override).length;
-  }
-  return defaultImagesForVariant(variant, nonBlankUrls(row.product?.images ?? [])).length;
+  return Array.isArray(override)
+    ? nonBlankUrls(override)
+    : defaultImagesForVariant(variant, nonBlankUrls(row.product?.images ?? []));
+}
+
+/**
+ * The description, images and tax rate a sibling would be published with
+ * (#4694), with the precedence of the offer builder: the sibling's own value,
+ * then the shared one, then the product's. A batch that generates descriptions
+ * replaces the product's text only, so an operator's text is still checked.
+ */
+export function contentForVariant(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+  generatesDescription: boolean,
+): RowContent {
+  const own = variant.override.overrides?.description ?? row.override.overrides?.description;
+  return {
+    description: own ?? (generatesDescription ? undefined : row.product?.description),
+    imageUrls: imageUrlsForVariant(row, variant),
+    // A variant without its own rate has the rate of the product.
+    taxRate: variant.variant.taxRate ?? row.product?.taxRate,
+  };
 }
 
 /**
@@ -985,6 +1014,7 @@ export function recomputeVariantBlockers(
           bundlePreview.components.filter((component) => component.imageUrl).length
         : imageCountForVariant(row, variant),
     effectiveTitle: titleForVariant(row, variant),
+    content: contentForVariant(row, variant, config.generateDescription),
     platformValidate,
     destinationResolvesCategoryAtSubmit,
     categoryParameters: submitCategoryId

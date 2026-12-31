@@ -523,6 +523,7 @@ export const OfferBlockerFieldValues = [
   'parameters',
   'category',
   'bundle',
+  'description',
 ] as const;
 export type OfferBlockerField = (typeof OfferBlockerFieldValues)[number];
 
@@ -547,6 +548,19 @@ export interface OfferRowValidationInput {
    * length of the product name is the only thing there is to check (#1962).
    */
   title: string;
+  /**
+   * The description the submit would carry (#4694), as the shop or the operator
+   * wrote it, so usually HTML. `null` means the product has none. Absent ⇒ not
+   * known yet, for example because the batch generates it; check nothing then.
+   */
+  description?: string | null;
+  /** Addresses of the images the submit would carry (#4694). Absent ⇒ not known. */
+  imageUrls?: readonly string[];
+  /**
+   * The tax rate the catalogue has for the row (#4694), as the neutral code
+   * (`'23'`, `'zw'`). `null` means the catalogue has none. Absent ⇒ not known.
+   */
+  taxRate?: string | null;
   /**
    * The submit category's parameter schema, when the host has it (#2243). Every
    * bound a value is checked against comes from here - the validator carries

@@ -360,6 +360,7 @@ describe('computeBlockers', () => {
 
 // ── Per-variant helpers (#1741) ──────────────────────────────────────────────
 import {
+  contentForVariant,
   defaultImagesForVariant,
   distinguishingLabel,
   duplicateEanVariantIds,
@@ -1309,5 +1310,70 @@ describe('variantMissingParameterNames (#4456)', () => {
     expect(
       variantMissingParameterNames(row, variant, { schemaByCategory: new Map([['cat-1', schema]]) }, undefined),
     ).toBeUndefined();
+  });
+});
+
+describe('contentForVariant (#4694)', () => {
+  const product = { description: 'Z katalogu', images: ['https://shop.example.com/a.jpg'], taxRate: '23' };
+  const rowWith = (variant: BulkVariantRow, override: BulkPerProductOverride = {}): BulkWizardRow => {
+    const row = makeWizardRow([variant]);
+    return { ...row, override, product: { ...(row.product as NonNullable<BulkWizardRow['product']>), ...product } };
+  };
+
+  it('reads the product when nothing is overridden', () => {
+    const variant = makeVariant('v1');
+    expect(contentForVariant(rowWith(variant), variant, false)).toEqual({
+      description: 'Z katalogu',
+      imageUrls: ['https://shop.example.com/a.jpg'],
+      taxRate: '23',
+    });
+  });
+
+  it('prefers the variant, then the shared value', () => {
+    const shared = { overrides: { description: 'Wspólny' } };
+    const plain = makeVariant('v1');
+    expect(contentForVariant(rowWith(plain, shared), plain, false).description).toBe('Wspólny');
+    const own = makeVariant('v1', {
+      override: { overrides: { description: 'Własny', imageUrls: ['https://shop.example.com/b.jpg', ' '] } },
+    });
+    expect(contentForVariant(rowWith(own, shared), own, false)).toMatchObject({
+      description: 'Własny',
+      imageUrls: ['https://shop.example.com/b.jpg'],
+    });
+  });
+
+  it('does not know the description when the batch generates it, unless the operator wrote one', () => {
+    const variant = makeVariant('v1');
+    expect(contentForVariant(rowWith(variant), variant, true).description).toBeUndefined();
+    const shared = { overrides: { description: 'Wspólny' } };
+    expect(contentForVariant(rowWith(variant, shared), variant, true).description).toBe('Wspólny');
+  });
+
+  it('keeps a catalogue without a rate apart from a product that is not loaded', () => {
+    const variant = makeVariant('v1');
+    const row = rowWith(variant);
+    const without = { ...row, product: row.product && { ...row.product, taxRate: null } };
+    expect(contentForVariant(without, variant, false).taxRate).toBeNull();
+    expect(contentForVariant({ ...row, product: null }, variant, false).taxRate).toBeUndefined();
+  });
+
+  it.each([
+    ['Allegro', allegroOfferValidation.validateRow],
+    ['Erli', erliOfferValidation.validateRow],
+  ])('changes nothing for %s, whose rows would all fail at InPost', (_name, validateRow) => {
+    const variant = makeVariant('v1');
+    const row = rowWith(variant);
+    const poor = {
+      ...row,
+      product: row.product && {
+        ...row.product,
+        description: null,
+        taxRate: null,
+        images: ['http://10.0.0.2/a.jpg'],
+      },
+    };
+    expect(recomputeVariantBlockers(poor, variant, CONFIG, new Map(), validateRow)).toEqual(
+      recomputeVariantBlockers(row, variant, CONFIG, new Map(), validateRow),
+    );
   });
 });

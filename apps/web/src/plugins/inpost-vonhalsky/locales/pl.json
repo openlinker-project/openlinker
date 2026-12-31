@@ -18,6 +18,67 @@
       "title": "Zapisano nowe klucze"
     }
   },
+  "offerValidation": {
+    "descriptionTooLong": {
+      "detail": "Skróć opis tej oferty.",
+      "title": "InPost przyjmuje opis do 100 000 znaków."
+    },
+    "descriptionTooShort": {
+      "detail": "Napisz dłuższy opis tutaj albo w swoim sklepie. Formatowanie się nie liczy.",
+      "title": "InPost wymaga opisu po polsku, co najmniej 100 znaków."
+    },
+    "labels": {
+      "descriptionTooLong": "za długi opis",
+      "descriptionTooShort": "za krótki opis",
+      "missingAttributes": "brak atrybutów",
+      "noBrand": "brak marki",
+      "noEanOrMpn": "brak EAN i MPN",
+      "noImage": "brak zdjęcia",
+      "noTaxRate": "brak stawki VAT",
+      "privateImage": "niepubliczne zdjęcie",
+      "taxRateNotSupported": "nieobsługiwana stawka VAT",
+      "titleTooLong": "za długi tytuł"
+    },
+    "missingAttributes": {
+      "detail": "Uzupełnij je w sekcji parametrów. Jeśli nie widać listy, wybierz kategorię jeszcze raz.",
+      "listDetail": "Wybierz atrybut, aby przejść do jego pola.",
+      "listTitle": {
+        "few": "InPost wymaga jeszcze {n} atrybutów tej kategorii:",
+        "many": "InPost wymaga jeszcze {n} atrybutów tej kategorii:",
+        "one": "InPost wymaga jeszcze {n} atrybutu tej kategorii:",
+        "other": "InPost wymaga jeszcze {n} atrybutu tej kategorii:"
+      },
+      "title": "InPost wymaga obowiązkowych atrybutów tej kategorii."
+    },
+    "noBrand": {
+      "detail": "Uzupełnij parametr „Marka” albo dodaj regułę atrybutów, która wypełni go we wszystkich produktach.",
+      "title": "InPost wymaga marki produktu."
+    },
+    "noEanOrMpn": {
+      "detail": "Wpisz EAN albo uzupełnij parametr „Numer producenta (MPN)”.",
+      "title": "InPost wymaga kodu EAN albo numeru producenta."
+    },
+    "noImage": {
+      "detail": "Dodaj zdjęcie w sekcji zdjęć.",
+      "title": "InPost wymaga co najmniej jednego zdjęcia."
+    },
+    "noTaxRate": {
+      "detail": "Ustaw stawkę VAT w swoim sklepie i poczekaj na synchronizację produktów.",
+      "title": "InPost wymaga stawki VAT, a ten produkt jej nie ma."
+    },
+    "privateImage": {
+      "detail": "Każde zdjęcie musi mieć publiczny adres, który zaczyna się od https. Usuń to zdjęcie albo dodaj je z publicznego adresu.",
+      "title": "InPost nie może pobrać jednego ze zdjęć."
+    },
+    "taxRateNotSupported": {
+      "detail": "Produkt zwolniony z VAT lub niepodlegający VAT wystawisz tylko w panelu InPost Merchant Portal.",
+      "title": "InPost przyjmuje tylko stawki VAT w procentach."
+    },
+    "titleTooLong": {
+      "detail": "Skróć tytuł tej oferty.",
+      "title": "InPost przyjmuje tytuł do 150 znaków."
+    }
+  },
   "plugin": {
     "name": "InPost Buy - sprzedaż w aplikacji InPost",
     "setupCard": {
@@ -25,7 +86,7 @@
       "description": "Połącz swój sklep w InPost Buy (InPost Von Halsky), czyli marketplace w aplikacji InPost Mobile. To połączenie nie kupuje etykiet nadawczych."
     },
     "tile": {
-      "offers": "Wystawiasz oferty w panelu InPost, a my aktualizujemy w nich stany.",
+      "offers": "Wystawiasz oferty tutaj albo łączysz te z panelu InPost. Aktualizujemy w nich stany.",
       "orders": "Pobieramy opłacone zamówienia."
     }
   },
@@ -84,7 +145,7 @@
     }
   },
   "setupPage": {
-    "description": "OpenLinker łączy twoje oferty InPost Buy z produktami, pilnuje ich stanów magazynowych i pobiera zamówienia.",
+    "description": "OpenLinker wystawia i łączy twoje oferty InPost Buy, pilnuje ich stanów magazynowych i pobiera zamówienia.",
     "eyebrow": "Integracje",
     "title": "Połącz InPost Buy"
   },

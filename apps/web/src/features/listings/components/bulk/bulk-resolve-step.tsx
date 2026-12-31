@@ -42,6 +42,7 @@ import type { OfferRowValidationInput } from '../../../../shared/plugins';
 import type { EanMatchCandidate, EanMatchCardRef, EanMatchResult } from '../../api/listings.types';
 import {
   computeBlockers,
+  contentForVariant,
   effectiveVariantEan,
   imageCountForVariant,
   isValidGtin,
@@ -114,6 +115,8 @@ interface BulkResolveStepProps {
   currency: string;
   platformValidate?: (input: OfferRowValidationInput) => string[];
   destinationResolvesCategoryAtSubmit?: boolean;
+  /** The batch writes the descriptions itself, so the product's text is not checked (#4694). */
+  generatesDescription?: boolean;
   /**
    * Leave the step without resolving. Optional only so the component keeps
    * rendering in isolation; the wizard always supplies it, because a step that
@@ -183,6 +186,7 @@ export function BulkResolveStep({
   destinationResolvesCategoryAtSubmit,
   onBack,
   onComplete,
+  generatesDescription = false,
 }: BulkResolveStepProps): ReactElement {
   const copy = useMessages('listings').bulkResolveStep;
   const plural = usePlural();
@@ -324,6 +328,7 @@ export function BulkResolveStep({
           productCategoryId: productCategoryIdOf(row),
           imageCount: imageCountForVariant(row, variant),
           effectiveTitle: titleForVariant(row, variant),
+          content: contentForVariant(row, variant, generatesDescription),
           platformValidate,
           destinationResolvesCategoryAtSubmit: categoryResolvesAtSubmit,
           cardInOtherCategory:
@@ -393,6 +398,7 @@ export function BulkResolveStep({
     currency,
     platformValidate,
     categoryResolvesAtSubmit,
+    generatesDescription,
   ]);
 
   const settled = stream.phase === 'done' && availabilitySettled;
