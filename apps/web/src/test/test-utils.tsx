@@ -1086,6 +1086,7 @@ export function createMockApiClient(
       create: vi.fn(),
       update: vi.fn(),
       syncFromMaster: vi.fn(),
+      masterImports: vi.fn().mockResolvedValue({ items: [], total: 0 }),
       confirmMultipack: vi.fn(),
       ...overrides.bundles,
     } as ApiClient['bundles'],

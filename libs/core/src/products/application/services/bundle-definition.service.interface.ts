@@ -9,6 +9,7 @@ import type {
   MultipackConfirmation,
   BundleGiftDocumentForm,
 } from '../../domain/types/bundle.types';
+import type { BundleDefinitionSource } from '../../domain/types/bundle-master-import.types';
 
 export interface BundleComponentInput {
   variantId: string;
@@ -19,11 +20,22 @@ export interface BundleComponentInput {
 }
 
 export interface IBundleDefinitionService {
-  /** Define a bundle that has no current definition. Refuses nesting both ways. */
-  create(variantId: string, components: BundleComponentInput[]): Promise<BundleDefinition>;
+  /**
+   * Define a bundle that has no current definition. Refuses nesting both ways.
+   * `source` records who wrote the version; an operator when omitted.
+   */
+  create(
+    variantId: string,
+    components: BundleComponentInput[],
+    source?: BundleDefinitionSource
+  ): Promise<BundleDefinition>;
 
-  /** Write the next version of an existing definition. */
-  update(variantId: string, components: BundleComponentInput[]): Promise<BundleDefinition>;
+  /** Write the next version of an existing definition; `source` as for {@link create}. */
+  update(
+    variantId: string,
+    components: BundleComponentInput[],
+    source?: BundleDefinitionSource
+  ): Promise<BundleDefinition>;
 
   /** Retire the definition (history is kept). Open orders keep their frozen expansion. */
   delete(variantId: string): Promise<void>;

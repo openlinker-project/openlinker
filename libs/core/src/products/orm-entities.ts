@@ -22,3 +22,4 @@ export { ProductVariantOrmEntity } from './infrastructure/persistence/entities/p
 export { TaxRateJournalOrmEntity } from './infrastructure/persistence/entities/tax-rate-journal.orm-entity';
 export { MultipackConfirmationOrmEntity } from './infrastructure/persistence/entities/multipack-confirmation.orm-entity';
 export { BundleDefinitionOrmEntity } from './infrastructure/persistence/entities/bundle-definition.orm-entity';
+export { BundleMasterImportOrmEntity } from './infrastructure/persistence/entities/bundle-master-import.orm-entity';

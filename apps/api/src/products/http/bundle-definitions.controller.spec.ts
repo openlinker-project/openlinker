@@ -22,7 +22,11 @@ describe('BundleDefinitionsController (#3607)', () => {
   const provisioningResume = { resumeMultipackHeldOrders: jest.fn() };
   const inventoryQuery = { getAvailabilityByVariantIds: jest.fn() };
   const availability = { getPromisableQuantities: jest.fn() };
-  const masterSync = { findBundleReadingMaster: jest.fn() };
+  const masterSync = {
+    findBundleReadingMaster: jest.fn(),
+    getImportStatus: jest.fn(),
+    listImportsNeedingAttention: jest.fn(),
+  };
   const bundleStock = { requestRepublish: jest.fn() };
   const controller = new BundleDefinitionsController(
     bundles as never,
@@ -38,6 +42,7 @@ describe('BundleDefinitionsController (#3607)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     masterSync.findBundleReadingMaster.mockResolvedValue(null);
+    masterSync.getImportStatus.mockResolvedValue(null);
     products.getVariantsByIds.mockResolvedValue([]);
     products.getProductsByIds.mockResolvedValue([]);
     orderRecords.countOpenOrdersByBundleVersion.mockResolvedValue([]);
@@ -90,6 +95,90 @@ describe('BundleDefinitionsController (#3607)', () => {
     const result = await controller.get('v-set');
     expect(result.componentAvailability.map((c) => c.bundlesSupported)).toEqual([3, 2]);
     expect(result.bundlesAvailable).toBe(2);
+  });
+
+  it('should report what the last automatic import did, without its detail text (#4770)', async () => {
+    bundles.get.mockResolvedValue({ variantId: 'v-set', version: 2, components: [] });
+    inventoryQuery.getAvailabilityByVariantIds.mockResolvedValue([]);
+    availability.getPromisableQuantities.mockResolvedValue([]);
+    masterSync.getImportStatus.mockResolvedValue({
+      connectionId: 'c1',
+      externalProductId: '42',
+      productId: 'p-set',
+      variantId: 'v-set',
+      outcome: 'kept',
+      reason: 'edited-in-openlinker',
+      detail: 'internal log text',
+      componentIds: [],
+      checkedAt: new Date('2026-12-31T10:00:00Z'),
+    });
+
+    const result = await controller.get('v-set');
+
+    expect(result.masterImport).toEqual({
+      connectionId: 'c1',
+      externalProductId: '42',
+      productId: 'p-set',
+      variantId: 'v-set',
+      outcome: 'kept',
+      reason: 'edited-in-openlinker',
+      componentIds: [],
+      checkedAt: '2026-12-31T10:00:00.000Z',
+    });
+  });
+
+  it('should list the master bundles the import did not take, named by product (#4770)', async () => {
+    masterSync.listImportsNeedingAttention.mockResolvedValue({
+      total: 7,
+      items: [
+        {
+          connectionId: 'c1',
+          externalProductId: '42',
+          productId: 'p-set',
+          variantId: 'v-set',
+          outcome: 'refused',
+          reason: 'component-unmapped',
+          detail: null,
+          componentIds: ['11'],
+          checkedAt: new Date('2026-12-31T10:00:00Z'),
+        },
+        {
+          connectionId: 'c1',
+          externalProductId: '43',
+          productId: 'p-multi',
+          variantId: null,
+          outcome: 'refused',
+          reason: 'bundle-has-variants',
+          detail: null,
+          componentIds: [],
+          checkedAt: new Date('2026-12-31T09:00:00Z'),
+        },
+      ],
+    });
+    products.getVariantsByIds.mockResolvedValue([{ id: 'v-set', productId: 'p-set', sku: 'SET-1' }]);
+    products.getProductsByIds.mockImplementation((ids: string[]) =>
+      Promise.resolve(
+        [
+          { id: 'p-set', name: 'Gift set', sku: null },
+          { id: 'p-multi', name: 'Multi set', sku: 'MS' },
+        ].filter((p) => ids.includes(p.id))
+      )
+    );
+
+    const result = await controller.masterImports('999');
+
+    expect(masterSync.listImportsNeedingAttention).toHaveBeenCalledWith(200);
+    expect(result.total).toBe(7);
+    expect(result.items.map((item) => [item.reason, item.product.name, item.product.sku])).toEqual([
+      ['component-unmapped', 'Gift set', 'SET-1'],
+      ['bundle-has-variants', 'Multi set', 'MS'],
+    ]);
+  });
+
+  it('should read the first 50 when no limit is given (#4770)', async () => {
+    masterSync.listImportsNeedingAttention.mockResolvedValue({ total: 0, items: [] });
+    await controller.masterImports(undefined);
+    expect(masterSync.listImportsNeedingAttention).toHaveBeenCalledWith(50);
   });
 
   it('should read an unknown component as null, never zero', async () => {

@@ -41,11 +41,47 @@ export interface BundleComponentAvailability extends BundleComponent {
   bundlesSupported: number | null;
 }
 
+/** What the last automatic import of a master bundle did (#4770). */
+export type BundleMasterImportOutcome = 'imported' | 'unchanged' | 'refused' | 'kept';
+
+/** Why an import was refused or kept; a value this build does not know is shown as unknown. */
+export type BundleMasterImportReason =
+  | 'component-unmapped'
+  | 'component-unreadable'
+  | 'bundle-has-variants'
+  | 'nesting'
+  | 'invalid-composition'
+  | 'edited-in-openlinker'
+  | 'deleted-in-openlinker';
+
+export interface BundleMasterImportStatus {
+  connectionId: string;
+  externalProductId: string;
+  productId: string;
+  variantId: string | null;
+  outcome: BundleMasterImportOutcome | string;
+  reason: BundleMasterImportReason | string | null;
+  componentIds: string[];
+  /** ISO 8601. */
+  checkedAt: string;
+}
+
+export interface BundleMasterImportAttentionItem extends BundleMasterImportStatus {
+  product: BundleProductSummary;
+}
+
+export interface BundleMasterImportAttention {
+  items: BundleMasterImportAttentionItem[];
+  total: number;
+}
+
 export interface BundleDetail extends BundleDefinition {
   /** The product the bundle variant belongs to; `null` when it cannot be resolved. */
   productId: string | null;
   /** The product master that can read this bundle's composition; `null` hides the sync action (#3932). */
   composedByMaster: { connectionId: string; connectionName: string } | null;
+  /** What the last automatic import from the master did; `null` when none ran (#4770). */
+  masterImport?: BundleMasterImportStatus | null;
   bundle: BundleProductSummary;
   openOrdersOnOlderComposition: number;
   componentAvailability: BundleComponentAvailability[];

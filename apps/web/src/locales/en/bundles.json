@@ -462,7 +462,7 @@
     "summaryZeroWhySingle": "Zero because the component is sold out or has too little stock.",
     "syncDone": "New version saved from {name}. Open orders keep their composition.",
     "syncFailed": "The composition could not be synced.",
-    "syncFromMaster": "Sync composition from {name}",
+    "syncFromMaster": "Sync now from {name}",
     "syncMasterUnavailable": "{name} could not be reached, so the composition was not read. Nothing was changed. Try again later.",
     "syncNotPack": "This product is not a bundle in {name}. Nothing was changed.",
     "syncUnmapped": "These components are not in OpenLinker yet: {ids}. Sync them first.",
@@ -632,6 +632,31 @@
     "usedInEmpty": "This product is not in any bundle yet. A bundle is several products sold together as one offer.",
     "usedInIntro": "This product is a component of bundles. Changing its stock changes the availability of each of them.",
     "usedInTitle": "Used in bundles"
+  },
+  "masterImport": {
+    "followsMaster": "The composition comes from {name} and is read after each product sync. Checked {time}.",
+    "keptTitle": "Not updated from {name}",
+    "listFailed": "The bundles that were not imported could not be loaded.",
+    "listIntro": "OpenLinker changed nothing for these bundles. Fix the cause and the next product sync imports them.",
+    "listShown": "Showing {shown} of {total}.",
+    "listTitle": {
+      "one": "{n} bundle from your product master was not imported",
+      "other": "{n} bundles from your product master were not imported"
+    },
+    "masterFallback": "the product master",
+    "openBundle": "Open bundle",
+    "openProduct": "Open product",
+    "reason": {
+      "bundleHasVariants": "The bundle product has more than one variant in {name}, so OpenLinker cannot tell which one is the bundle.",
+      "componentUnmapped": "These components are not in OpenLinker yet: {ids}. When they are synced, the next product sync imports the bundle.",
+      "componentUnreadable": "{name} states components OpenLinker cannot use: {ids}. Fix the bundle in {name}.",
+      "deletedInOpenlinker": "The bundle was deleted in OpenLinker, so it is not created again. To bring it back, create the bundle.",
+      "editedInOpenlinker": "The components or quantities were changed in OpenLinker, so OpenLinker does not overwrite them. To take the composition from {name}, use Sync now.",
+      "invalidComposition": "OpenLinker cannot use the composition {name} states. Check the quantities in {name}.",
+      "nesting": "A component is a bundle itself, or this bundle is part of another bundle. OpenLinker does not put bundles in bundles.",
+      "unknown": "The import from {name} stopped for a reason this page does not know."
+    },
+    "refusedTitle": "The composition from {name} was not imported"
   },
   "order": {
     "bundleMark": "Bundle",

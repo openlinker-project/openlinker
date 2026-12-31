@@ -470,7 +470,7 @@
     "summaryZeroWhySingle": "Zero, bo składnik jest wyprzedany lub ma za mały stan.",
     "syncDone": "Zapisano nową wersję składu z {name}. Otwarte zamówienia zostają przy swoim.",
     "syncFailed": "Nie udało się zsynchronizować składu.",
-    "syncFromMaster": "Synchronizuj skład z {name}",
+    "syncFromMaster": "Synchronizuj teraz z {name}",
     "syncMasterUnavailable": "Nie udało się połączyć z {name}, więc skład nie został odczytany. Nic nie zmieniono. Spróbuj później.",
     "syncNotPack": "Ten produkt nie jest zestawem w {name}. Nic nie zmieniono.",
     "syncUnmapped": "Tych składników nie ma jeszcze w OpenLinker: {ids}. Zsynchronizuj je najpierw.",
@@ -642,6 +642,33 @@
     "usedInEmpty": "Ten produkt nie jest jeszcze w żadnym zestawie. Zestaw to kilka produktów sprzedawanych razem jako jedna oferta.",
     "usedInIntro": "Ten produkt jest składnikiem zestawów. Zmiana jego stanu zmienia dostępność każdego z nich.",
     "usedInTitle": "W zestawach"
+  },
+  "masterImport": {
+    "followsMaster": "Skład pochodzi z {name} i jest odczytywany po każdej synchronizacji produktów. Sprawdzono {time}.",
+    "keptTitle": "Skład nie jest aktualizowany z {name}",
+    "listFailed": "Nie udało się wczytać zestawów, których nie pobrano.",
+    "listIntro": "OpenLinker nic w tych zestawach nie zmienił. Usuń przyczynę, a kolejna synchronizacja produktów je pobierze.",
+    "listShown": "Pokazano {shown} z {total}.",
+    "listTitle": {
+      "few": "{n} zestawy z głównego sklepu nie zostały pobrane",
+      "many": "{n} zestawów z głównego sklepu nie zostało pobranych",
+      "one": "{n} zestaw z głównego sklepu nie został pobrany",
+      "other": "{n} zestawu z głównego sklepu nie pobrano"
+    },
+    "masterFallback": "Główny sklep",
+    "openBundle": "Otwórz zestaw",
+    "openProduct": "Otwórz produkt",
+    "reason": {
+      "bundleHasVariants": "Produkt zestawu ma w {name} więcej niż jeden wariant, więc OpenLinker nie wie, który z nich jest zestawem.",
+      "componentUnmapped": "Tych składników nie ma jeszcze w OpenLinker: {ids}. Gdy zostaną zsynchronizowane, kolejna synchronizacja produktów pobierze zestaw.",
+      "componentUnreadable": "{name} podaje składniki, których OpenLinker nie może użyć: {ids}. Popraw zestaw w {name}.",
+      "deletedInOpenlinker": "Zestaw usunięto w OpenLinker, więc nie jest tworzony ponownie. Aby go przywrócić, utwórz zestaw.",
+      "editedInOpenlinker": "Składniki lub ilości zmieniono w OpenLinker, więc OpenLinker ich nie nadpisuje. Aby wziąć skład z {name}, użyj przycisku Synchronizuj teraz.",
+      "invalidComposition": "OpenLinker nie może użyć składu, który podaje {name}. Sprawdź ilości w {name}.",
+      "nesting": "Składnik jest sam zestawem albo ten zestaw jest częścią innego zestawu. OpenLinker nie umieszcza zestawów w zestawach.",
+      "unknown": "Pobieranie składu z {name} zatrzymało się z powodu, którego ta strona nie zna."
+    },
+    "refusedTitle": "Nie pobrano składu z {name}"
   },
   "order": {
     "bundleMark": "Zestaw",

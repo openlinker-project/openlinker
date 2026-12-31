@@ -5,7 +5,14 @@
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { BundleGiftSlotFormValues, type BundleGiftDocumentForm } from '@openlinker/core/products';
+import {
+  BundleGiftSlotFormValues,
+  BundleMasterImportOutcomeValues,
+  BundleMasterImportReasonValues,
+  type BundleGiftDocumentForm,
+  type BundleMasterImportOutcome,
+  type BundleMasterImportReason,
+} from '@openlinker/core/products';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -192,6 +199,59 @@ export class MasterBundleCompositionResponseDto {
   components!: MasterBundleComponentPreviewDto[];
 }
 
+/** What the last automatic import of a master bundle did (#4770). */
+export class BundleMasterImportStatusDto {
+  @ApiProperty({ description: 'The product master the composition is read from' })
+  connectionId!: string;
+
+  @ApiProperty({ description: "The bundle product's id in the master" })
+  externalProductId!: string;
+
+  @ApiProperty({ description: "The bundle product's OpenLinker id" })
+  productId!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The variant that holds the definition; null when none could be chosen',
+  })
+  variantId!: string | null;
+
+  @ApiProperty({
+    enum: BundleMasterImportOutcomeValues,
+    description:
+      'imported = a new version was written from the master; unchanged = the definition already holds it; ' +
+      'refused = the composition cannot be used, nothing was changed; kept = the definition was changed or deleted in OpenLinker, so it was not overwritten',
+  })
+  outcome!: BundleMasterImportOutcome;
+
+  @ApiProperty({
+    enum: BundleMasterImportReasonValues,
+    nullable: true,
+    description: 'Why the import was refused or kept; null for imported and unchanged',
+  })
+  reason!: BundleMasterImportReason | null;
+
+  @ApiProperty({ type: [String], description: "The master's ids of the components a refusal names" })
+  componentIds!: string[];
+
+  @ApiProperty({ description: 'When the import last ran for this bundle (ISO 8601)' })
+  checkedAt!: string;
+}
+
+export class BundleMasterImportAttentionItemDto extends BundleMasterImportStatusDto {
+  @ApiProperty({ type: BundleProductSummaryDto, description: 'The bundle product in OpenLinker' })
+  product!: BundleProductSummaryDto;
+}
+
+export class BundleMasterImportAttentionResponseDto {
+  @ApiProperty({ type: [BundleMasterImportAttentionItemDto], description: 'Newest first' })
+  items!: BundleMasterImportAttentionItemDto[];
+
+  @ApiProperty({ description: 'How many master bundles were refused or kept in total' })
+  total!: number;
+}
+
 export class BundleWithAvailabilityResponseDto extends BundleDefinitionResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'The product the bundle variant belongs to' })
   productId!: string | null;
@@ -203,6 +263,14 @@ export class BundleWithAvailabilityResponseDto extends BundleDefinitionResponseD
       'The product master that can read this bundle\'s composition, or null when none can (#3932). Gates the sync action.',
   })
   composedByMaster!: BundleMasterDto | null;
+
+  @ApiProperty({
+    type: BundleMasterImportStatusDto,
+    nullable: true,
+    description:
+      'What the last automatic import from the product master did for this bundle (#4770); null when none ran',
+  })
+  masterImport!: BundleMasterImportStatusDto | null;
 
   @ApiProperty({ type: BundleProductSummaryDto })
   bundle!: BundleProductSummaryDto;

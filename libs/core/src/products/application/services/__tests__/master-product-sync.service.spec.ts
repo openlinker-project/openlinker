@@ -29,6 +29,7 @@ import type { ProductMasterPort } from '../../../domain/ports/product-master.por
 import type { StoredTaxRate, TaxRateResolution } from '../../../domain/types/tax-rate.types';
 import { effectiveTaxRate } from '../../../domain/types/tax-rate.types';
 import type { PriceChangeObserverPort } from '../../../domain/ports/price-change-observer.port';
+import type { IBundleMasterSyncService } from '../bundle-master-sync.service.interface';
 
 const connectionId = 'connection-1';
 const externalId = 'ext-9';
@@ -821,6 +822,75 @@ describe('MasterProductSyncService', () => {
 
       expect(result.failures).toEqual([]);
       expect(result.results.filter((one) => one.masterDeleted)).toHaveLength(1);
+    });
+  });
+
+  describe('bundle import after the sync (#4770)', () => {
+    const imported = [
+      { variantId: 'ol_variant_pack', productId: 'ol_product_1', version: 3, created: false },
+    ];
+    let bundleImport: { importAfterProductSync: jest.Mock };
+
+    beforeEach(() => {
+      identifierMapping.getOrCreateInternalId = jest
+        .fn()
+        .mockImplementation((_type: string, id: string) => Promise.resolve(`ol_product_${id}`));
+      bundleImport = { importAfterProductSync: jest.fn().mockResolvedValue(imported) };
+      service = new MasterProductSyncService(
+        integrationsService,
+        identifierMapping,
+        productsService as unknown as IProductsService,
+        eventPublisher,
+        entityClaims,
+        taxRateJournal,
+        undefined,
+        bundleImport as unknown as IBundleMasterSyncService
+      );
+    });
+
+    it('imports once after the whole page, through the same adapter, without the deleted products', async () => {
+      adapter.getProduct.mockImplementation((productId: string) =>
+        productId === 'ol_product_2'
+          ? Promise.reject(new MasterProductNotFoundError('ol_product_2', connectionId))
+          : Promise.resolve(makeProduct())
+      );
+
+      const result = await service.syncFromMasterByExternalIds(connectionId, ['1', '2', '3']);
+
+      expect(bundleImport.importAfterProductSync).toHaveBeenCalledTimes(1);
+      expect(bundleImport.importAfterProductSync).toHaveBeenCalledWith(connectionId, adapter, [
+        { externalProductId: '1', productId: 'ol_product_1' },
+        { externalProductId: '3', productId: 'ol_product_3' },
+      ]);
+      expect(result.bundlesImported).toEqual(imported);
+    });
+
+    it('imports after a single-product sync', async () => {
+      const result = await service.syncFromMasterByExternalId(connectionId, '1');
+
+      expect(bundleImport.importAfterProductSync).toHaveBeenCalledWith(connectionId, adapter, [
+        { externalProductId: '1', productId: 'ol_product_1' },
+      ]);
+      expect(result.bundlesImported).toEqual(imported);
+    });
+
+    it('does not import for a product deleted at the master', async () => {
+      adapter.getProduct.mockRejectedValue(new MasterProductNotFoundError('ol_product_1', connectionId));
+
+      const result = await service.syncFromMasterByExternalId(connectionId, '1');
+
+      expect(result.masterDeleted).toBe(true);
+      expect(bundleImport.importAfterProductSync).not.toHaveBeenCalled();
+    });
+
+    it('keeps the product sync when the import fails', async () => {
+      bundleImport.importAfterProductSync.mockRejectedValue(new Error('database gone'));
+
+      const result = await service.syncFromMasterByExternalIds(connectionId, ['1', '2']);
+
+      expect(result.results).toHaveLength(2);
+      expect(result.failures).toEqual([]);
+      expect(result.bundlesImported).toEqual([]);
     });
   });
 

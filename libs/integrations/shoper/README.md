@@ -161,6 +161,14 @@ Paging (all observed on a live shop):
 - `filters[category_id]` and `filters[code]` are not valid on `products` (the shop answers 404); the
   `categoryIds` and `status` filters are therefore refused rather than ignored.
 
+### Bundles (zestawy)
+
+The adapter reads the composition of a native Shoper bundle (`BundleReader`, ADR-083) from the same product read the
+sync already made. After each product sync, OpenLinker writes it into the bundle definition by itself (#4770). A
+definition whose components or quantities were changed in OpenLinker is not overwritten, and a composition OpenLinker
+cannot use changes nothing and is listed on the bundles page with the reason. **Sync now** on the bundle writes the
+composition at once.
+
 ### Upgrade note: the base stock of a variant product is no longer a variant
 
 Before this release a product with variants also synced its base stock row (`options: []`) as a

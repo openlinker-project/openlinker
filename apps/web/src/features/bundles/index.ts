@@ -12,6 +12,7 @@ export {
 export { MAX_COMPONENT_QUANTITY, clampSeedQuantity } from './lib/bundle-form-model';
 export { BundleBulkCreator } from './components/bundle-bulk-creator';
 export { MultipackHoldBanner } from './components/multipack-hold-banner';
+export { BundleMasterImportProblems } from './components/bundle-master-import-problems';
 export { ProductUsedInBundles } from './components/product-used-in-bundles';
 export { BundleComposition } from './components/bundle-composition';
 export { splitBundlePrice } from './lib/bundle-price-split';

@@ -24,6 +24,8 @@ import { BundleDefinitionOrmEntity } from './infrastructure/persistence/entities
 import { BundleDefinitionRepository } from './infrastructure/persistence/repositories/bundle-definition.repository';
 import { BundleDefinitionService } from './application/services/bundle-definition.service';
 import { BundleMasterSyncService } from './application/services/bundle-master-sync.service';
+import { BundleMasterImportOrmEntity } from './infrastructure/persistence/entities/bundle-master-import.orm-entity';
+import { BundleMasterImportRepository } from './infrastructure/persistence/repositories/bundle-master-import.repository';
 import {
   PRODUCT_REPOSITORY_TOKEN,
   PRODUCT_VARIANT_REPOSITORY_TOKEN,
@@ -35,6 +37,7 @@ import {
   BUNDLE_DEFINITION_REPOSITORY_TOKEN,
   BUNDLE_DEFINITION_SERVICE_TOKEN,
   BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
+  BUNDLE_MASTER_IMPORT_REPOSITORY_TOKEN,
   BUNDLE_PRODUCT_CREATION_SERVICE_TOKEN,
   PACKING_STEPS_SERVICE_TOKEN,
 } from './products.tokens';
@@ -54,7 +57,7 @@ export {
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ProductOrmEntity, ProductVariantOrmEntity, TaxRateJournalOrmEntity, BundleDefinitionOrmEntity, MultipackConfirmationOrmEntity]),
+    TypeOrmModule.forFeature([ProductOrmEntity, ProductVariantOrmEntity, TaxRateJournalOrmEntity, BundleDefinitionOrmEntity, MultipackConfirmationOrmEntity, BundleMasterImportOrmEntity]),
     IntegrationsModule,
     IdentifierMappingModule,
     EventsModule,
@@ -71,6 +74,7 @@ export {
     BundleDefinitionRepository,
     BundleDefinitionService,
     BundleMasterSyncService,
+    BundleMasterImportRepository,
     BundleProductCreationService,
     PackingStepsService,
     // Then provide token bindings using useExisting
@@ -113,6 +117,10 @@ export {
     {
       provide: BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
       useExisting: BundleMasterSyncService,
+    },
+    {
+      provide: BUNDLE_MASTER_IMPORT_REPOSITORY_TOKEN,
+      useExisting: BundleMasterImportRepository,
     },
     {
       provide: PACKING_STEPS_SERVICE_TOKEN,

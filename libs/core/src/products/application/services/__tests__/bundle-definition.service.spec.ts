@@ -64,6 +64,22 @@ describe('BundleDefinitionService', () => {
     ]);
   });
 
+  it('should record an operator as the writer unless the caller names the master (#4770)', async () => {
+    await service.create('v-set', [{ variantId: 'v-a', quantity: 1 }]);
+    expect(bundles.insertNextVersion).toHaveBeenLastCalledWith('v-set', expect.any(Array), {
+      kind: 'operator',
+    });
+
+    await service.create('v-set2', [{ variantId: 'v-b', quantity: 1 }], {
+      kind: 'master',
+      connectionId: 'c1',
+    });
+    expect(bundles.insertNextVersion).toHaveBeenLastCalledWith('v-set2', expect.any(Array), {
+      kind: 'master',
+      connectionId: 'c1',
+    });
+  });
+
   it('should run the write under a lock on the bundle and every component (#3520)', async () => {
     await service.create('v-set', [{ variantId: 'v-a', quantity: 1 }]);
     expect(bundles.withVariantsLocked).toHaveBeenCalledWith(['v-set', 'v-a'], expect.any(Function));

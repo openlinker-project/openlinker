@@ -12,6 +12,7 @@ import type {
   BundleDefinition,
   BundleDetail,
   BundleHistoryEntry,
+  BundleMasterImportAttention,
   BundleUsedIn,
   MultipackConfirmed,
 } from './bundles.types';
@@ -30,8 +31,14 @@ export interface BundlesApi {
   usedInMany: (variantIds: readonly string[]) => Promise<BundleUsedIn[]>;
   create: (variantId: string, components: BundleComponentInput[]) => Promise<BundleCreated>;
   update: (variantId: string, components: BundleComponentInput[]) => Promise<BundleDefinition>;
-  /** Writes the master's composition as the next version (#3932). Only on the operator's click. */
+  /**
+   * Writes the master's composition as the next version now (#3932). The product
+   * sync also imports it by itself (#4770); this one also overrides a definition
+   * changed in OpenLinker.
+   */
   syncFromMaster: (variantId: string) => Promise<BundleDefinition>;
+  /** Bundles in the product master the automatic import did not take (#4770). */
+  masterImports: () => Promise<BundleMasterImportAttention>;
   /** Product masters, and whether each can create a product from OpenLinker (#3935). */
   creationTargets: () => Promise<BundleCreationTarget[]>;
   /** Creates the product a new bundle is sold as, at a product master (#3935). */
@@ -67,6 +74,7 @@ export function createBundlesApi(request: ApiRequest): BundlesApi {
       request<BundleDefinition>(`/bundle-definitions/${encodeURIComponent(variantId)}/sync-from-master`, {
         method: 'POST',
       }),
+    masterImports: () => request<BundleMasterImportAttention>('/bundle-definitions/master-imports'),
     creationTargets: () => request<BundleCreationTarget[]>('/bundle-product-creation/targets'),
     createProduct: (input) =>
       request<CreatedBundleProduct>('/bundle-product-creation/products', {

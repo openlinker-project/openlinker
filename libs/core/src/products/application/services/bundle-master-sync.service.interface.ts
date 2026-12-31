@@ -4,6 +4,12 @@
  * @module libs/core/src/products/application/services
  */
 import type { BundleDefinition } from '../../domain/types/bundle.types';
+import type {
+  BundleMasterImportStatus,
+  ImportedBundleDefinition,
+  SyncedMasterProduct,
+} from '../../domain/types/bundle-master-import.types';
+import type { ProductMasterPort } from '../../domain/ports/product-master.port';
 
 export interface MasterBundleComponentPreview {
   variantId: string;
@@ -19,6 +25,14 @@ export interface MasterBundleComposition {
 export interface BundleReadingMaster {
   connectionId: string;
   connectionName: string;
+}
+
+/** The master bundles whose last import changed nothing that needs a person. */
+export interface BundleMasterImportAttention {
+  /** Newest first, at most the limit asked for. */
+  items: BundleMasterImportStatus[];
+  /** How many there are in total. */
+  total: number;
 }
 
 export interface IBundleMasterSyncService {
@@ -48,8 +62,35 @@ export interface IBundleMasterSyncService {
 
   /**
    * Write what the master says as a NEW definition version (first definition when
-   * the variant had none). Runs only on an explicit call, never on a schedule, and
-   * never edits an existing version: open orders keep theirs.
+   * the variant had none), now. Never edits an existing version: open orders keep
+   * theirs. Gift settings of components still in the bundle are kept. The version
+   * is recorded as an import, so the next automatic import follows the master again.
    */
   syncFromMaster(variantId: string): Promise<BundleDefinition>;
+
+  /**
+   * Import the composition of every product the master sync has just written,
+   * through the sync's own adapter so a master that prefetched the page answers
+   * from what it read. Nothing happens for a master that cannot read bundles.
+   *
+   * Creates or updates a definition only when the composition can be used, the
+   * bundle product has one variant, and the definition was neither changed (parts
+   * or quantities) nor deleted in OpenLinker. Every other case leaves the
+   * definition as it is and records why. A product the master no longer sells as
+   * a bundle loses its record; its definition is kept.
+   *
+   * Never throws: a failed read is logged and leaves the last record unchanged.
+   * Returns the versions it wrote, so the caller can republish their stock.
+   */
+  importAfterProductSync(
+    connectionId: string,
+    adapter: ProductMasterPort,
+    products: readonly SyncedMasterProduct[]
+  ): Promise<ImportedBundleDefinition[]>;
+
+  /** What the last automatic import did for this bundle variant, or `null`. */
+  getImportStatus(variantId: string): Promise<BundleMasterImportStatus | null>;
+
+  /** The master bundles that were refused or kept by the last import. */
+  listImportsNeedingAttention(limit: number): Promise<BundleMasterImportAttention>;
 }
