@@ -12,6 +12,42 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.26.0](https://github.com/openlinker-project/openlinker/compare/v0.25.0...v0.26.0) (2026-12-30)
+
+
+### Features
+
+* **connections:** one page for all connections, grouped by company ([#4699](https://github.com/openlinker-project/openlinker/issues/4699)) ([8f61b54](https://github.com/openlinker-project/openlinker/commit/8f61b5481cb9d8ff00fac8375856bbc31cf1be03))
+* **connections:** sales spaces across OpenLinker, and the finished connections page ([#4747](https://github.com/openlinker-project/openlinker/issues/4747)) ([4b6b95d](https://github.com/openlinker-project/openlinker/commit/4b6b95d834876b58b408a10ec86230a19e7e8b3f))
+* **deploy:** production Docker Compose file and deployment guide ([#4721](https://github.com/openlinker-project/openlinker/issues/4721)) ([6af6e9e](https://github.com/openlinker-project/openlinker/commit/6af6e9e8f82df2085421ed8cb32ec85030588dde))
+* **deploy:** ready-made images for self-hosting ([#4722](https://github.com/openlinker-project/openlinker/issues/4722)) ([6dcdbfa](https://github.com/openlinker-project/openlinker/commit/6dcdbfae73943f0a18bfc2b4221c5faf4b4454cc))
+* **fakturownia:** issue invoices and corrections in Fakturownia with KSeF status ([#4717](https://github.com/openlinker-project/openlinker/issues/4717)) ([9a9cce1](https://github.com/openlinker-project/openlinker/commit/9a9cce14a5aa452a5130f53918feade5ed0de82a))
+* **listings:** simpler price screens, with price changes in the menu ([#4720](https://github.com/openlinker-project/openlinker/issues/4720)) ([96da7b3](https://github.com/openlinker-project/openlinker/commit/96da7b32ddeca799d3d2a58ea4f875e0371d337d))
+* **orders:** hold orders from blocklisted buyers for a fraud review ([#4718](https://github.com/openlinker-project/openlinker/issues/4718)) ([2752003](https://github.com/openlinker-project/openlinker/commit/2752003b229f46503e4dd54e875c30b3259a45e9))
+* **orders:** one clear status for every order and parcel ([#4698](https://github.com/openlinker-project/openlinker/issues/4698)) ([2b1ea37](https://github.com/openlinker-project/openlinker/commit/2b1ea375cccab818a1aa71d4f5d650da4233ab02))
+* **orders:** the order page works on a phone, and offers only what applies ([#4716](https://github.com/openlinker-project/openlinker/issues/4716)) ([d268026](https://github.com/openlinker-project/openlinker/commit/d2680261ad454dbeac3fd722ed64237b15ef354b))
+* **prestashop:** support PrestaShop 1.7.6 and later in the module ([#4648](https://github.com/openlinker-project/openlinker/issues/4648)) ([2bf1852](https://github.com/openlinker-project/openlinker/commit/2bf18527b57c0699d86bf1923b65bc2ff2fc45a6))
+* **shipping:** operator surface for automatic labels - refusals, preview, trigger, bench label ([#2729](https://github.com/openlinker-project/openlinker/issues/2729)) ([#3786](https://github.com/openlinker-project/openlinker/issues/3786)) ([5244c89](https://github.com/openlinker-project/openlinker/commit/5244c89ae95afc755f5df02eb78204a9387a438f))
+* **web:** buyer blocklist page, fraud review card and hold filter ([#4719](https://github.com/openlinker-project/openlinker/issues/4719)) ([9436542](https://github.com/openlinker-project/openlinker/commit/9436542953287c4a5beaf14366640a504ddf9c37))
+* **web:** fold the sidebar to icons, fold its groups and pin whole submenus ([#4734](https://github.com/openlinker-project/openlinker/issues/4734)) ([92ae231](https://github.com/openlinker-project/openlinker/commit/92ae231873d0997847db5cd5a1d3680a7f7a118a))
+* **web:** hide the AI UI behind VITE_OL_AI_UI_ENABLED until the assistant launches ([#4642](https://github.com/openlinker-project/openlinker/issues/4642)) ([65e1889](https://github.com/openlinker-project/openlinker/commit/65e18899487ebc8d183a81a6dcd6d0e9d507cf83)), closes [#4549](https://github.com/openlinker-project/openlinker/issues/4549)
+* **web:** tell operators when a new version is out, and never reload under them ([#4697](https://github.com/openlinker-project/openlinker/issues/4697)) ([72ecd4d](https://github.com/openlinker-project/openlinker/commit/72ecd4df1e5f6e2aabd36916a90308c81e963b72))
+
+
+### Bug Fixes
+
+* **api:** show a network failure of a health probe as an error ([#4611](https://github.com/openlinker-project/openlinker/issues/4611)) ([#4708](https://github.com/openlinker-project/openlinker/issues/4708)) ([bf0c979](https://github.com/openlinker-project/openlinker/commit/bf0c979a936ccf891c3e14f59d1f4deb0144d476))
+* **api:** tell a queued health probe from a shop that does not answer ([#4644](https://github.com/openlinker-project/openlinker/issues/4644)) ([32e04f3](https://github.com/openlinker-project/openlinker/commit/32e04f331ed936115c60049fbc1ff308b2c5033a))
+* **docs:** remove eBay error pages that block checkout on Windows ([#4641](https://github.com/openlinker-project/openlinker/issues/4641)) ([d9fe4c3](https://github.com/openlinker-project/openlinker/commit/d9fe4c36896b0543a2e47adac2b26dee784af4b6))
+* **integrations:** move a Furgonetka connection with refused tokens to needs_reauth ([#4704](https://github.com/openlinker-project/openlinker/issues/4704)) ([#4706](https://github.com/openlinker-project/openlinker/issues/4706)) ([74c3a9d](https://github.com/openlinker-project/openlinker/commit/74c3a9db94955c7c297ba92062cf6b64a0a8307f))
+* **inventory:** skip the stock read for products without a catalogue row ([#4639](https://github.com/openlinker-project/openlinker/issues/4639)) ([3a23250](https://github.com/openlinker-project/openlinker/commit/3a232501284d33acbf076798b5d4ba916cd9c718))
+* **listings:** show "not found" instead of crashing on an unknown listing address ([#4649](https://github.com/openlinker-project/openlinker/issues/4649)) ([b8bebc9](https://github.com/openlinker-project/openlinker/commit/b8bebc90b2236a80a9641231152a307ff66b8b46))
+* **orders:** an update takes no orders away from a second shop ([#4724](https://github.com/openlinker-project/openlinker/issues/4724)) ([cae67d2](https://github.com/openlinker-project/openlinker/commit/cae67d2eb373340909af2a0c6769ccc9c70b4b03))
+* **prestashop:** send order.status_changed when an order status changes ([#4652](https://github.com/openlinker-project/openlinker/issues/4652)) ([0662a00](https://github.com/openlinker-project/openlinker/commit/0662a00cc167beaaee42b1fcbd3dfcd8d0a3a931))
+* **products:** pace and cache pictures fetched through the image proxy ([#4633](https://github.com/openlinker-project/openlinker/issues/4633)) ([38ba214](https://github.com/openlinker-project/openlinker/commit/38ba214efd15298b4b98a264b511d1f7daa39ee2))
+* **shared:** pause a throttled bucket when Retry-After is missing ([#4608](https://github.com/openlinker-project/openlinker/issues/4608)) ([#4632](https://github.com/openlinker-project/openlinker/issues/4632)) ([2a6bfc5](https://github.com/openlinker-project/openlinker/commit/2a6bfc5d878c69f636276dc9e32485428818fc7f))
+* **web:** finish the Polish interface and take it out of beta ([#4655](https://github.com/openlinker-project/openlinker/issues/4655)) ([c290ece](https://github.com/openlinker-project/openlinker/commit/c290ece7506c9e7793bf52ce653ef906fe0bcce6))
+
 ## [0.25.0](https://github.com/openlinker-project/openlinker/compare/v0.24.0...v0.25.0) (2026-12-22)
 
 

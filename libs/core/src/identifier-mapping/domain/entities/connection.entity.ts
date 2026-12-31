@@ -31,8 +31,8 @@ export class Connection {
      * register additional names (#576).
      */
     public readonly enabledCapabilities: string[],
-    /** The firm that owns the connection (ADR-093). Empty = nobody knows whose it is. */
-    public readonly firmId?: string | null,
+    /** The sales space that owns the connection (ADR-093). Empty = nobody knows whose it is. */
+    public readonly salesSpaceId?: string | null,
     /** When `status` last changed. Empty = before the moment was recorded. */
     public readonly statusChangedAt?: Date | null
   ) {}

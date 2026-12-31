@@ -6,6 +6,7 @@
  *
  * @module apps/web/src/features/sync-jobs/components
  */
+import type { ReactNode } from 'react';
 import type { CoreCapability, Connection } from '../../connections';
 
 export interface PayloadField {
@@ -39,6 +40,8 @@ export interface TriggerableJob {
 
 export interface TriggerSyncDialogProps {
   connection: Connection;
+  /** Fields that choose the connection, when the caller does not know it yet. */
+  source?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**

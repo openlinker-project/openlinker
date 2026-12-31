@@ -48,6 +48,7 @@ import type {
   CategoryParametersResponse,
   Connection,
   ConnectionFilters,
+  ConnectionPricingSync,
   CreateConnectionInput,
   ShippingServiceOption,
   ConnectionSyncStatus,
@@ -572,6 +573,17 @@ export class ApiClient {
       ),
     getById: (connectionId: string): Promise<Connection> =>
       this.request<Connection>(`/connections/${connectionId}`),
+    /** A channel's price rules (`GET`/`PATCH /connections/:id/pricing-sync`). */
+    pricingSync: (connectionId: string): Promise<ConnectionPricingSync> =>
+      this.request<ConnectionPricingSync>(`/connections/${connectionId}/pricing-sync`),
+    updatePricingSync: (
+      connectionId: string,
+      input: Pick<ConnectionPricingSync, 'default'> & { sourceOverrides: Record<string, unknown> },
+    ): Promise<ConnectionPricingSync> =>
+      this.request<ConnectionPricingSync>(`/connections/${connectionId}/pricing-sync`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
     /** Probe the connection (`POST /connections/:id/test`); a failed probe is a 200 with `success: false`. */
     test: (connectionId: string): Promise<ConnectionTestResult> =>
       this.request<ConnectionTestResult>(`/connections/${connectionId}/test`, { method: 'POST' }),

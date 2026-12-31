@@ -132,13 +132,13 @@ export const DestinationRoutingBlockReasonValues = [
    * and is retried; it never goes to another shop.
    */
   'chosen-shop-unavailable',
-  /** The shop chosen for this account belongs to another firm. */
-  'chosen-shop-other-firm',
+  /** The shop chosen for this account belongs to another sales space. */
+  'chosen-shop-other-sales-space',
   /**
-   * There are several firms and nobody knows whose this account is, so the order
+   * There are several sales spaces and nobody knows whose this account is, so the order
    * goes nowhere until the account is assigned.
    */
-  'source-without-firm',
+  'source-without-sales-space',
 ] as const;
 
 export type DestinationRoutingBlockReason = (typeof DestinationRoutingBlockReasonValues)[number];

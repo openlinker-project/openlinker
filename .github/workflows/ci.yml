@@ -184,7 +184,9 @@ jobs:
 
   test:
     name: Test
-    timeout-minutes: 30
+    # A run takes 20-23 min with a warm jest cache. A new integration edits
+    # tsconfig.base.json, which empties that cache on every runner container.
+    timeout-minutes: 60
     # runs-on: ubuntu-latest
     runs-on: integration-tests-runner
     needs: changes
@@ -732,13 +734,17 @@ jobs:
             find /module -name "*.php" -not -path "*/vendor/*" -not -path "*/tests/*" > /tmp/files
             test -s /tmp/files
             while read -r file; do php -l "$file" > /tmp/out 2>&1 || { cat /tmp/out; exit 1; }; done < /tmp/files'
-      # php -l checks syntax only; this catches a PHP 7.3+ function or constant.
+      # php -l checks syntax only. This step catches a function or constant that
+      # PHP 7.2 does not have. PHPCompatibility 9.x does not know PHP 8 functions
+      # (str_contains), so the 10.x line is required.
       - name: Check module PHP 7.2 compatibility
         run: |
           docker run --rm -v "$PWD/apps/prestashop-module/openlinker:/module:ro" composer:2.8 sh -c '
-            cd /tmp && composer require -q --no-interaction squizlabs/php_codesniffer:3.13.0 phpcompatibility/php-compatibility:9.3.5
-            vendor/bin/phpcs --config-set installed_paths /tmp/vendor/phpcompatibility/php-compatibility > /dev/null
-            vendor/bin/phpcs -p --extensions=php --ignore="*/vendor/*,*/tests/*" --standard=PHPCompatibility --runtime-set testVersion 7.2- /module'
+            set -e
+            cd /tmp
+            composer config --no-interaction allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+            composer require -q --no-interaction squizlabs/php_codesniffer:4.0.4 phpcompatibility/php-compatibility:10.0.0-alpha3
+            vendor/bin/phpcs -p --extensions=php --ignore="*/vendor/*,*/tests/*" --standard=PHPCompatibility --runtime-set testVersion 7.2-8.4 /module'
       - name: Run PHP unit tests
         run: pnpm test:php
 
@@ -777,6 +783,8 @@ jobs:
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.code == 'true') }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check the production compose file
+        run: bash scripts/check-prod-compose.sh
       - name: Build base stage (API/worker image)
         run: docker build --target base -f Dockerfile .
       - name: Build web image

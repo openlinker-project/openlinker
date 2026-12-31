@@ -142,6 +142,7 @@ function SaveForm({
           <span className="sv-field__hint">{copy.layoutNote}</span>
         </>
       ) : null}
+      {serverError === 'error' ? <span role="alert" className="sv-field__error">{all.errors.generic}</span> : null}
       <DialogFooter>
         <Button type="button" tone="secondary" onClick={props.onClose}>
           {copy.cancel}
@@ -150,7 +151,6 @@ function SaveForm({
           {mode === 'rename' ? copy.saveName : copy.saveView}
         </Button>
       </DialogFooter>
-      {serverError === 'error' ? <span className="sv-field__error">{all.errors.generic}</span> : null}
     </form>
   );
 }

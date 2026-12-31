@@ -1,4 +1,11 @@
-import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@openlinker/ui';
+import {
+  Button,
+  Tooltip,
+  TooltipAnimatedContent,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@openlinker/ui';
 
 export const OnAction = () => (
   <TooltipProvider>
@@ -11,6 +18,21 @@ export const OnAction = () => (
       <TooltipContent side="bottom">
         Sets quantity to 0 on every mapped marketplace. Nothing is deleted.
       </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
+);
+
+export const MenuLook = () => (
+  <TooltipProvider>
+    <Tooltip open>
+      <TooltipTrigger asChild>
+        <Button tone="secondary" className="button--sm">
+          Customers
+        </Button>
+      </TooltipTrigger>
+      <TooltipAnimatedContent open side="right" label="Customers, 342">
+        Customers <span className="mono-text">342</span>
+      </TooltipAnimatedContent>
     </Tooltip>
   </TooltipProvider>
 );

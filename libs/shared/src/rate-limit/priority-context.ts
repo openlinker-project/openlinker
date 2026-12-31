@@ -19,10 +19,13 @@ import type { RateLimitPriority } from './rate-limiter.types';
 export interface OutboundRequestTrace {
   /** The request got its slot and leaves for the remote. */
   sent(): void;
+  /** The remote answered, with any status. Fires on the headers, so a failure while the body is read is not covered. */
+  answered(): void;
   /**
-   * The remote answered, or the request failed. Without a `sent()` before it,
-   * the request never left the queue. `cancelled` means the request's own
-   * signal ended it, for example a client timeout.
+   * The request is over. Without a `sent()` before it, the request never left
+   * the queue. After a `sent()` and with no `answered()`, it failed on the way.
+   * `cancelled` means the request's own signal ended it, for example a client
+   * timeout.
    */
   ended(cancelled: boolean): void;
 }

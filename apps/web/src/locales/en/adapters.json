@@ -1,26 +1,104 @@
 {
   "adaptersCatalogPage": {
-    "caption": "Available adapters",
-    "columns": {
-      "adapter": "Adapter",
-      "capabilities": "Capabilities",
-      "platform": "Platform",
-      "version": "Version"
+    "also": "It can also do:",
+    "capabilities": {
+      "CategoryProvisioner": {
+        "what": "Creates the categories a shop is missing.",
+        "worksWith": "Works together with shop listings."
+      },
+      "Fiscalization": {
+        "what": "Passes the sale on for fiscal registration, which produces the receipt.",
+        "worksWith": "An order gets a receipt or an invoice, never both."
+      },
+      "FulfillmentExecutor": {
+        "what": "Picks, packs and ships the orders OpenLinker hands over.",
+        "worksWith": "One connection at a time handles an order to pack."
+      },
+      "InventoryMaster": {
+        "what": "Reads stock levels.",
+        "worksWith": "OpenLinker sends them to your offers. Does not run on one connection together with marketplace offers."
+      },
+      "Invoicing": {
+        "what": "Issues invoices.",
+        "worksWith": "You decide who issues the document in Sales documents."
+      },
+      "OfferManager": {
+        "what": "Works on offers: changes their stock and, on a marketplace, lists them too.",
+        "worksWith": "Takes products from the catalog and quantities from stock levels."
+      },
+      "OrderProcessorManager": {
+        "what": "Creates the order in a shop or a program.",
+        "worksWith": "Gets orders from the order sources."
+      },
+      "OrderSource": {
+        "what": "Fetches new and changed orders.",
+        "worksWith": "OpenLinker passes them to the order destination."
+      },
+      "ProductMaster": {
+        "what": "Reads products, variants and categories. This is how OpenLinker knows what you sell.",
+        "worksWith": "Does not run on one connection together with shop listings."
+      },
+      "ProductPublisher": {
+        "what": "Publishes products in a shop.",
+        "worksWith": "Does not run on one connection together with the product catalog. Add a separate connection for it."
+      },
+      "ShippingProviderManager": {
+        "what": "Sends parcels: creates the label, gives the number and tracks the parcel.",
+        "worksWith": "You choose the carrier of a sales channel in Connections."
+      }
     },
-    "description": "Available integration adapters and their supported capabilities.",
+    "caption": "What each integration can do",
+    "description": "See what each integration can do. Click a name for the details.",
     "empty": {
-      "message": "No integration adapters are registered in the system.",
-      "title": "No adapters available"
+      "message": "This installation has no integrations.",
+      "title": "No integrations available"
     },
     "error": {
-      "title": "Unable to load adapters"
+      "title": "Unable to load integrations"
     },
-    "eyebrow": "Platform",
+    "explain": "What this means: {capability}",
+    "extras": {
+      "CategoryBrowser": "Category tree",
+      "CategoryPathReader": "Category path",
+      "CommissionRefundClaimer": "Commission refund claims",
+      "ComplaintResponder": "Replies to complaints",
+      "CorrectionIssuer": "Invoice corrections",
+      "DeliveryPriceListReader": "Delivery price lists",
+      "EanCategoryMatcher": "Category by EAN code",
+      "EanCategoryMatcherStreaming": "Category by EAN code for many products",
+      "FiscalRegistrationLocator": "Finding a receipt",
+      "OfferCreator": "Listing new offers",
+      "OfferEventReader": "Changes in offers",
+      "OfflineResubmitter": "Sending an invoice again after an outage",
+      "RefundSourceReader": "Fetching refunds",
+      "RegulatoryRecordLocator": "Finding an invoice at the tax office",
+      "RegulatoryStatusReader": "Invoice status at the tax office",
+      "ResponsibleProducerReader": "Responsible producer (GPSR)",
+      "ReturnAuthorizer": "Approving returns",
+      "ReturnDecliner": "Declining returns",
+      "ReturnSourceReader": "Fetching returns",
+      "ShopAttributeReader": "Shop attributes",
+      "ShopCategoryBrowser": "Shop categories",
+      "ShopProductStatusReader": "Product status in the shop",
+      "ShopProductVisibilityWriter": "Hiding a product in the shop"
+    },
+    "groups": {
+      "catalogue": "Catalog and stock",
+      "orders": "Orders",
+      "selling": "Selling"
+    },
     "loading": {
-      "message": "Fetching the adapter registry…",
-      "title": "Loading adapters"
+      "message": "Fetching the list of integrations…",
+      "title": "Loading integrations"
     },
-    "noVersion": "-",
-    "title": "Adapter catalogue"
+    "moreOf": "Extra capabilities: {name}",
+    "no": "no",
+    "sections": {
+      "services": "Shipping, documents and packing",
+      "trade": "Products and orders"
+    },
+    "title": "Available integrations",
+    "version": "version {version}",
+    "yes": "yes"
   }
 }

@@ -1,57 +1,44 @@
 /**
- * Shipment Severity Label (#1826)
+ * Shipment action word (#1826, #4665)
  *
- * Renders the derived per-row severity word (Fix / Finish / Send / View) for
- * the `/shipments` Action column and the mobile card summary. Colour is
- * reinforcement only — the word itself is the signal, so the label survives
- * colour-blindness and greyscale printing.
+ * What to do with a row of the shipments list, in one word, and nothing where
+ * there is nothing to do or the person may only read. The word goes with the
+ * status the API decided. Colour only repeats it.
  *
- * The screen-reader context ("Suggested action: …") is a visually-hidden text
- * prefix rather than an `aria-label` on the `<span>`: `aria-label` on a
- * generic-role element is not reliably exposed by assistive tech, whereas real
- * text always is.
- *
- * Permission note (#1826, deliberate): `canWrite` here comes from
- * `usePermission('shipments:write')`, NOT `useWriteAccess` (#1615). That means
- * this flow's write affordances are absent — not disabled-with-tooltip — for a
- * public-demo read-only viewer. The plan (§7 of
- * `docs/plans/implementation-plan-shipments-inline-retry.md`) chose that
- * deliberately, because the carrier `errorMessage` these affordances sit
- * beside is itself role-redacted server-side. Do not "fix" this by swapping in
- * `useWriteAccess` without revisiting that decision.
+ * The screen-reader context ("Suggested action: ...") is a visually-hidden
+ * prefix: `aria-label` on a plain `<span>` is not reliably announced.
  *
  * @module apps/web/src/features/shipments/components
  */
 import type { ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
-
 import type { Shipment } from '../api/shipments.types';
-import { deriveSeverityLabel } from '../lib/shipment-severity';
+import { shipmentTodo, type ShipmentTodo } from '../lib/display-status-guide';
 
-interface ShipmentSeverityLabelProps {
-  shipment: Shipment;
-  /** `usePermission('shipments:write')` — a viewer always reads `View`. */
-  canWrite: boolean;
-}
+/** The three colours of the action column. */
+const COLOUR: Record<ShipmentTodo, 'Fix' | 'Finish' | 'Send'> = {
+  fix: 'Fix',
+  check: 'Fix',
+  finish: 'Finish',
+  stop: 'Finish',
+  send: 'Send',
+};
 
 export function ShipmentSeverityLabel({
   shipment,
   canWrite,
-}: ShipmentSeverityLabelProps): ReactElement {
-  const copy = useMessages('shipments').shipmentSeverityLabel;
-  const severity = deriveSeverityLabel(shipment, canWrite);
+}: {
+  shipment: Shipment;
+  canWrite: boolean;
+}): ReactElement | null {
+  const copy = useMessages('shipments');
+  const todo = canWrite ? shipmentTodo(shipment.displayStatus) : null;
+  if (todo === null) return null;
   return (
-    // Class name kept page-prefixed: the styling rule predates this component
-    // and is shared with nothing else, so renaming it would be churn in
-    // `index.css` for no behavioural gain.
-    <span className="shipments-page__severity" data-severity={severity}>
-      <span className="sr-only">
-        {copy.srPrefix}{' '}
-      </span>
-      {/* Own element so a test/query can target the visible word alone,
-          without the screen-reader prefix bleeding into its text content. */}
-      <span>{copy.labels[severity] ?? severity}</span>
+    <span className="shipments-page__severity" data-severity={COLOUR[todo]}>
+      <span className="sr-only">{copy.shipmentSeverityLabel.srPrefix} </span>
+      <span>{copy.displayStatus.action[todo]}</span>
     </span>
   );
 }

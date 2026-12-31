@@ -38,6 +38,7 @@ import { decodeBuyerNoteColumn } from '../types/buyer-note.types';
 import type { BuyerNote } from '../types/buyer-note.types';
 import type { BuyerTaxId } from '../types/buyer-tax-id.types';
 import type { FulfillmentRollupState } from '../types/order-fulfillment.types';
+import { readDeliverBy } from '../types/order-delivery-window.types';
 import type { OrderDispatchWindow, OrderItem, PriceTaxTreatment } from '../types/order.types';
 import type { OrderAmendmentChange } from '../order-amendment-diff';
 import { REDACTED_PLACEHOLDER } from '../order-address-redaction';
@@ -855,6 +856,11 @@ export class OrderRecord {
       return false;
     }
     return (value as Partial<OrderDispatchWindow>).estimated === true;
+  }
+
+  /** Until when the channel promised the delivery (#4663); `null` when it did not say. */
+  get deliverBy(): Date | null {
+    return readDeliverBy(this.orderSnapshot.deliveryTime);
   }
 
   /**

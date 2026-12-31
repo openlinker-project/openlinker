@@ -28,11 +28,14 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 interface RestoreConnectionButtonProps {
   connection: Connection;
   label?: string;
+  /** A list of many offers the same way back in every row, so there it is quiet. */
+  tone?: 'primary' | 'secondary';
 }
 
 export function RestoreConnectionButton({
   connection,
   label,
+  tone,
 }: RestoreConnectionButtonProps): ReactElement {
   const copy = useMessages('connections').restoreConnectionButton;
   const restoreConnection = useRestoreConnectionMutation();
@@ -60,6 +63,7 @@ export function RestoreConnectionButton({
   return (
     <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
       <Button
+        tone={tone}
         onClick={() => {
           void handleRestore();
         }}

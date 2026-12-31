@@ -184,6 +184,22 @@ describe('CourierHandoverPage', () => {
     await waitFor(() => expect(downloadHandoverProtocol).toHaveBeenCalledTimes(2));
   });
 
+  it('should say which parcels were left out because their order stopped (#4664)', async () => {
+    const result = handed(['a'], true);
+    renderPage({
+      handOver: vi.fn().mockResolvedValue({
+        ...result,
+        shipments: [...result.shipments, { ...result.shipments[0], shipmentId: 'b', outcome: 'do-not-send', doNotSend: 'cancelled' }],
+      }),
+      downloadHandoverProtocol: stubDownload(),
+    });
+
+    const card = await screen.findByRole('region', { name: 'DPD, Allegro shop' });
+    await handOverFrom(card, 'Hand over 2 parcels and get the protocol');
+
+    expect(await within(card).findByTestId('courier-handover-done')).toHaveTextContent('order cancelled: 1');
+  });
+
   it('should keep the handover when the carrier gives the protocol only later, and fetch it again', async () => {
     const downloadHandoverProtocol = stubDownload();
     const retryHandoverProtocol = vi.fn().mockResolvedValue(handed(['a'], true).handover);

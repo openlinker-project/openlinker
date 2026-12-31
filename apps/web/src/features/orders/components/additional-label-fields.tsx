@@ -54,8 +54,7 @@ export function AdditionalLabelFields({
   pickupRestricted,
 }: AdditionalLabelFieldsProps): ReactElement {
   const copy = useMessages('orders').generateLabelForm.additional;
-  const statuses: Readonly<Record<string, string>> =
-    useMessages('shipments').shipmentStatusBadge.statuses;
+  const words = useMessages('shipments').displayStatus.kinds;
   const reasonId = useId();
   const replace = value.reason === 'replacement';
   const target = replaceable.find((s) => s.id === value.replacesShipmentId) ?? replaceable[0];
@@ -120,7 +119,7 @@ export function AdditionalLabelFields({
               <option key={shipment.id} value={shipment.id}>
                 {interpolate(copy.replaceTargetOption, {
                   number: shortNumber(shipment),
-                  status: statuses[shipment.status] ?? shipment.status,
+                  status: shipment.displayStatus ? words[shipment.displayStatus.kind] : '',
                 })}
               </option>
             ))}
