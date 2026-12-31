@@ -41,6 +41,8 @@ import { RateLimitSection } from './rate-limit-section';
 import { StockAndPricingSection } from './stock-and-pricing-section';
 import { FulfilmentOwnershipSection } from './fulfilment-ownership-section';
 import { PaymentWritebackSection } from './payment-writeback-section';
+import { RefundObservationSection } from './refund-observation-section';
+import { DocumentEmailSection } from './document-email-section';
 import { ChannelShippingSummarySection } from './channel-shipping-summary-section';
 import { ShippingNoticeTimingSection } from './shipping-notice-timing-section';
 import { CarrierNoticeSection } from './carrier-notice-section';
@@ -49,6 +51,8 @@ import { isShippingNoticeChannel, readTrackingNoticeMoment } from '../lib/shippi
 import { readFulfilmentOwnedByDestination } from '../lib/fulfilment-ownership';
 import { PaymentMethodsLinkSection } from './payment-methods-link-section';
 import { readPaymentWritebackForm } from '../lib/payment-writeback-config';
+import { readRefundObservationSetting } from '../lib/refund-observation';
+import { readDocumentEmailToBuyerSetting } from '../lib/document-email-to-buyer';
 import { SalesDocumentStatusSection } from './sales-document-status-section';
 import { Alert, Button, FormErrorSummary, FormField, Input, Select, SettingsPageFrame, Textarea } from '@openlinker/ui';
 import type { SettingsPageSection } from '@openlinker/ui';
@@ -610,6 +614,9 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
       fulfilmentOwnedByDestination: readFulfilmentOwnedByDestination(connection.config),
       // "When the buyer pays later" (#3963) — platform-neutral.
       paymentWriteback: readPaymentWritebackForm(connection.config),
+      // Read refunds made in the channel (#4767) - `null` when no choice is stored.
+      refundObservation: readRefundObservationSetting(connection.config),
+      documentEmailToBuyer: readDocumentEmailToBuyerSetting(connection.config),
       // When a sales channel gets the tracking number (#4465).
       trackingNoticeMoment: readTrackingNoticeMoment(connection.config),
       // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
@@ -871,6 +878,28 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
     const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
     const merged = mergeStructuredIntoConfig(parsed, {
       paymentWriteback: form.getValues('paymentWriteback'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
+  // #4767 — re-serialize `config.refundObservation` into configText. Same shape
+  // as `syncFulfilmentOwnershipToJson`: the section sets the value FIRST.
+  function syncRefundObservationToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      refundObservation: form.getValues('refundObservation'),
+    });
+    form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
+  }
+
+  // #4768 — re-serialize `config.documentEmailToBuyer` into configText. Same
+  // shape as `syncFulfilmentOwnershipToJson`: the section sets the value FIRST.
+  function syncDocumentEmailToJson(): void {
+    if (!configIsParseable) return;
+    const parsed = JSON.parse(form.getValues('configText')) as Record<string, unknown>;
+    const merged = mergeStructuredIntoConfig(parsed, {
+      documentEmailToBuyer: form.getValues('documentEmailToBuyer'),
     });
     form.setValue('configText', JSON.stringify(merged, null, 2), { shouldDirty: true });
   }
@@ -1278,6 +1307,45 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle, title, 
           form={form}
           configIsParseable={configIsParseable}
           syncPaymentWritebackToJson={syncPaymentWritebackToJson}
+        />
+      ),
+    });
+  }
+
+  // #4767 - only an order source whose adapter reads refunds has the setting;
+  // the API reports `null` for every other adapter.
+  const refundObservationDefault = connection.refundObservationDefault;
+  if (
+    typeof refundObservationDefault === 'boolean' &&
+    connection.enabledCapabilities.includes('OrderSource')
+  ) {
+    sections.push({
+      id: 'refunds',
+      label: copy.sections.refunds,
+      children: (
+        <RefundObservationSection
+          form={form}
+          defaultOn={refundObservationDefault}
+          configIsParseable={configIsParseable}
+          syncRefundObservationToJson={syncRefundObservationToJson}
+        />
+      ),
+    });
+  }
+
+  // #4768 - every order source: a channel that cannot hold a sales document may
+  // send it to the buyer by email. The setting is ignored by a channel that
+  // takes uploads, and the section says so.
+  if (connection.enabledCapabilities.includes('OrderSource')) {
+    sections.push({
+      id: 'document-email',
+      label: copy.sections.documentEmail,
+      children: (
+        <DocumentEmailSection
+          connectionId={connection.id}
+          form={form}
+          configIsParseable={configIsParseable}
+          syncDocumentEmailToJson={syncDocumentEmailToJson}
         />
       ),
     });

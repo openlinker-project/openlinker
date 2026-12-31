@@ -257,7 +257,7 @@ export class OrderDocumentEmailService implements IOrderDocumentEmailService {
     const { mailboxId } = mailbox;
     if (mailboxId === null) return this.fail(ctx, null, address, 'no-mailbox');
 
-    const attachment = await this.attachments.resolveAttachment(record.id);
+    const attachment = input.attachment ?? (await this.attachments.resolveAttachment(record.id));
     if (attachment === null) return this.fail(ctx, null, address, 'no-document');
     if (attachment.state === 'waiting') return this.fail(ctx, null, address, 'document-not-ready');
     if (attachment.state === 'none') return this.fail(ctx, null, address, 'no-document');

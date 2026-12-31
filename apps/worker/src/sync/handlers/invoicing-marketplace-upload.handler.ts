@@ -20,6 +20,8 @@
  * look for its `:cleared` sibling before retrying by hand.
  * | failed `transient` / `adapter-unresolved` / `order-unmapped` | **throws** (retryable) - a retry can change each |
  * | failed `rejected` | `business_failure` - the marketplace refused the file; retrying cannot change it |
+ * | emailed to the buyer (#4768) | `ok` |
+ * | `email-failed` / `email-not-sent` | `business_failure` - the operator sends it by hand, or fixes the cause and retries |
  * | malformed payload | `business_failure` |
  *
  * @module apps/worker/src/sync/handlers
@@ -67,6 +69,11 @@ export class InvoicingMarketplaceUploadHandler implements SyncJobHandler {
       case 'waiting':
         throw this.retryable(job, `document for invoice ${invoiceId} is not attachable yet`);
       case 'settled':
+        // The email to the buyer (#4768) is never retried by the job: a refusal
+        // needs the operator, and a failed send may have reached the buyer.
+        if (result.status === 'email-failed' || result.status === 'email-not-sent') {
+          return { outcome: 'business_failure' };
+        }
         if (result.status !== 'failed') return { outcome: 'ok' };
         if (result.failureCode === 'rejected') return { outcome: 'business_failure' };
         throw this.retryable(

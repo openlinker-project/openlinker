@@ -40,6 +40,11 @@ describe('Invoice Marketplace Upload Repository Integration (#3549)', () => {
       claimedAttempt: number,
       outcome: RecordInvoiceMarketplaceUploadOutcome,
     ): Promise<boolean>;
+    recordEmailOutcome(
+      id: string,
+      claimedAttempt: number,
+      outcome: 'emailed' | 'email-failed' | 'email-not-sent',
+    ): Promise<boolean>;
     findByInvoiceId(invoiceRecordId: string): Promise<InvoiceMarketplaceUpload[]>;
   };
 
@@ -219,6 +224,53 @@ describe('Invoice Marketplace Upload Repository Integration (#3549)', () => {
 
       const [row] = await repository.findByInvoiceId(INVOICE);
       expect(row).toMatchObject({ status: 'failed', lastFailureCode: 'order-unmapped' });
+    });
+  });
+
+  describe('email to the buyer (#4768)', () => {
+    it('should never claim an emailing row, even after the lease ran out', async () => {
+      const claimed = await settled({ status: 'emailing' });
+      await ageRow(claimed.id, UPLOAD_CLAIM_LEASE_MS + 60_000);
+
+      expect(await repository.claimAttempt(INVOICE, TARGET)).toBeNull();
+    });
+
+    it('should settle an emailing row as emailed and stamp uploadedAt', async () => {
+      const claimed = await settled({ status: 'emailing' });
+
+      expect(await repository.recordEmailOutcome(claimed.id, claimed.attempts, 'emailed')).toBe(true);
+
+      const [row] = await repository.findByInvoiceId(INVOICE);
+      expect(row.status).toBe('emailed');
+      expect(row.uploadedAt).toBeInstanceOf(Date);
+      expect(await repository.claimAttempt(INVOICE, TARGET)).toBeNull();
+    });
+
+    it('should never claim an email-failed row', async () => {
+      const claimed = await settled({ status: 'emailing' });
+      await repository.recordEmailOutcome(claimed.id, claimed.attempts, 'email-failed');
+
+      expect(await repository.claimAttempt(INVOICE, TARGET)).toBeNull();
+    });
+
+    it('should claim an email-not-sent row again, since nothing was sent', async () => {
+      const claimed = await settled({ status: 'emailing' });
+      await repository.recordEmailOutcome(claimed.id, claimed.attempts, 'email-not-sent');
+
+      expect(await repository.claimAttempt(INVOICE, TARGET)).toMatchObject({
+        status: 'pending',
+        attempts: 2,
+      });
+    });
+
+    it('should not settle a row that is not emailing, or a stale attempt', async () => {
+      const claimed = await repository.claimAttempt(INVOICE, TARGET);
+
+      expect(await repository.recordEmailOutcome(claimed!.id, 1, 'emailed')).toBe(false);
+      await repository.recordOutcome(claimed!.id, 1, { status: 'emailing' });
+      expect(await repository.recordEmailOutcome(claimed!.id, 2, 'emailed')).toBe(false);
+      const [row] = await repository.findByInvoiceId(INVOICE);
+      expect(row.status).toBe('emailing');
     });
   });
 });

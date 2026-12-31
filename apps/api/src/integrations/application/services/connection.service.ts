@@ -28,6 +28,10 @@ import {
   ONE_SHOP_ORDER_DESTINATION,
   isOrderShop,
   ORDER_DESTINATION_CONFIG_KEY,
+  REFUND_OBSERVATION_CONFIG_KEY,
+  isPresentButInvalidRefundObservation,
+  DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY,
+  isPresentButInvalidDocumentEmailToBuyer,
 } from '@openlinker/core/orders';
 import {
   BadRequestException,
@@ -739,6 +743,31 @@ export class ConnectionService implements IConnectionService {
       field,
       field.endsWith('.paidStateId') ? 'string' : 'object',
       `config.${problem}`
+    );
+  }
+
+  /**
+   * Refuse a non-boolean `config.refundObservation` (#4767). The reader treats
+   * any other type as "no choice" and falls back to the adapter's default, so an
+   * operator who typed `"false"` would keep an observation they meant to stop.
+   * Absent and `null` (a cleared setting) are accepted.
+   */
+  private validateRefundObservationConfig(config: Record<string, unknown>): void {
+    if (!isPresentButInvalidRefundObservation(config)) return;
+    throw connectionConfigInvalid(
+      `config.${REFUND_OBSERVATION_CONFIG_KEY}`,
+      'boolean',
+      `config.${REFUND_OBSERVATION_CONFIG_KEY} must be true or false`
+    );
+  }
+
+  /** Refuse a `config.documentEmailToBuyer` that is neither a boolean nor `null` (#4768). */
+  private validateDocumentEmailToBuyerConfig(config: Record<string, unknown>): void {
+    if (!isPresentButInvalidDocumentEmailToBuyer(config)) return;
+    throw connectionConfigInvalid(
+      `config.${DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY}`,
+      'boolean',
+      `config.${DOCUMENT_EMAIL_TO_BUYER_CONFIG_KEY} must be true or false`
     );
   }
 
@@ -1835,6 +1864,8 @@ export class ConnectionService implements IConnectionService {
         this.validateFulfilmentOwnedByDestinationConfig(config);
         this.validatePaymentWritebackConfig(config);
         this.validateCatalogueModeConfig(config);
+        this.validateRefundObservationConfig(config);
+        this.validateDocumentEmailToBuyerConfig(config);
         this.validateAutoDispatchConfig(config);
         await this.validateDeliveryOnDocumentsConfig(config);
         this.validateGiftOnDocumentsConfig(config);
@@ -2318,6 +2349,8 @@ export class ConnectionService implements IConnectionService {
         this.validateFulfilmentOwnedByDestinationConfig(patch.config);
         this.validatePaymentWritebackConfig(patch.config);
         this.validateCatalogueModeConfig(patch.config);
+        this.validateRefundObservationConfig(patch.config);
+        this.validateDocumentEmailToBuyerConfig(patch.config);
         this.validateAutoDispatchConfig(patch.config);
         await this.validateDeliveryOnDocumentsConfig(patch.config);
         this.validateGiftOnDocumentsConfig(patch.config);

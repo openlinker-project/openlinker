@@ -52,6 +52,36 @@ describe('InvoiceMarketplaceUploadStatus', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
+  it('should say the document was sent to the buyer by email (#4768)', async () => {
+    renderWithProviders(<InvoiceMarketplaceUploadStatus invoiceId="inv-1" />, {
+      apiClient: api([entry({ status: 'emailed', lastFailureCode: null })]),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByText('Sent to the buyer by email')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('should not offer a retry after a failed email, which may still have arrived (#4768)', async () => {
+    renderWithProviders(<InvoiceMarketplaceUploadStatus invoiceId="inv-1" />, {
+      apiClient: api([entry({ status: 'email-failed', lastFailureCode: null })]),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByText('Email to the buyer failed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('should offer a retry when the email was refused before any send (#4768)', async () => {
+    renderWithProviders(<InvoiceMarketplaceUploadStatus invoiceId="inv-1" />, {
+      apiClient: api([entry({ status: 'email-not-sent', lastFailureCode: null })]),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByText('Not emailed to the buyer')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
   it('should offer a retry to an admin for a retryable failure and queue it', async () => {
     const apiClient = api([entry()]);
     renderWithProviders(<InvoiceMarketplaceUploadStatus invoiceId="inv-1" />, {

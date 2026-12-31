@@ -785,9 +785,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check the production compose file
         run: bash scripts/check-prod-compose.sh
+      # DOCKER_BUILDKIT=0: both Dockerfiles must build without buildx, which not
+      # every server has.
       - name: Build base stage (API/worker image)
+        env:
+          DOCKER_BUILDKIT: '0'
         run: docker build --target base -f Dockerfile .
       - name: Build web image
+        env:
+          DOCKER_BUILDKIT: '0'
         run: docker build -f apps/web/Dockerfile .
 
   docker-migrate-smoke:
@@ -806,8 +812,16 @@ jobs:
     if: ${{ github.event_name == 'push' || (github.event.pull_request.draft == false && needs.changes.outputs.migrate_image == 'true') }}
     steps:
       - uses: actions/checkout@v4
+      # DOCKER_BUILDKIT=0, as in the smoke test above. The worker stage adds a few
+      # steps on the same layers. Together they cover every stage cd.yml builds here.
       - name: Build migrate stage
+        env:
+          DOCKER_BUILDKIT: '0'
         run: docker build --target migrate -f Dockerfile . --tag ol-migrate-smoke
+      - name: Build worker stage
+        env:
+          DOCKER_BUILDKIT: '0'
+        run: docker build --target worker -f Dockerfile .
       - name: Start Postgres
         run: |
           docker network create ol-migrate-smoke

@@ -353,6 +353,23 @@ export interface AdapterMetadata {
   buyerDataRetentionDays?: number;
 
   /**
+   * Whether OpenLinker reads this source's refunds by default (#4767). Declared
+   * only by an adapter whose order source implements `RefundSourceReader`;
+   * `scripts/check-refund-observation-declarations.mjs` keeps the two in step.
+   * Absent means the adapter cannot read refunds, and the connection page offers
+   * no setting.
+   *
+   * - `'on'`: the order this source returns never shows a refund, so a refund
+   *   made in the source's panel is invisible without the extra read.
+   * - `'off'`: the read costs one extra source call on every paid-order sync, so
+   *   it runs only when the connection setting or `OL_REFUND_OBSERVATION_ENABLED`
+   *   turns it on.
+   *
+   * Read it through `isRefundObservationOn` (`@openlinker/core/orders`).
+   */
+  refundObservationDefault?: RefundObservationDefault;
+
+  /**
    * Config keys that must be unique across every ACTIVE connection sharing
    * this `adapterKey` (#3391). Absent means no such constraint — same
    * declared-field, safe-default posture as `variantGrouping?` /
@@ -370,6 +387,10 @@ export interface AdapterMetadata {
    */
   uniqueConfigKeys?: readonly string[];
 }
+
+/** What an adapter declares about reading its refunds (#4767); see `AdapterMetadata.refundObservationDefault`. */
+export const RefundObservationDefaultValues = ['on', 'off'] as const;
+export type RefundObservationDefault = (typeof RefundObservationDefaultValues)[number];
 
 /**
  * Variant-grouping model values (#1924).

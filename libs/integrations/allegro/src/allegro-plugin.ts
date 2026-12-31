@@ -135,6 +135,8 @@ export const allegroAdapterManifest: AdapterMetadata = {
   ],
   // The event journal has no date lookup, so a start date is not offered (#4228).
   orderSyncStartModes: ['now', 'all'],
+  // The order source reads refunds (RefundSourceReader); the read costs a call per paid-order sync, so it is opt-in (#4767).
+  refundObservationDefault: 'off',
   carrierChoice: true,
   // Window reads use the checkout-forms list, not the journal (#4228).
   orderWindowImport: true,

@@ -142,6 +142,14 @@ export class ConnectionResponseDto {
   sharedWithSalesSpaceIds!: string[];
 
   @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Whether OpenLinker reads refunds made in the channel for this connection when `config.refundObservation` is not set (#4767): the adapter default, or the install-wide override. `null` when the adapter cannot read refunds, so there is no setting.',
+  })
+  refundObservationDefault!: boolean | null;
+
+  @ApiProperty({
     type: Date,
     nullable: true,
     description: 'When `status` last changed. `null`: not since this began to be recorded.',
@@ -192,6 +200,7 @@ export class ConnectionResponseDto {
     dto.updatedAt = connection.updatedAt;
     dto.salesSpaceId = connection.salesSpaceId ?? null;
     dto.sharedWithSalesSpaceIds = [];
+    dto.refundObservationDefault = null;
     dto.statusChangedAt = connection.statusChangedAt ?? null;
     if (warnings && warnings.length > 0) {
       dto.warnings = warnings;

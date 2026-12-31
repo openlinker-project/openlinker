@@ -198,13 +198,19 @@ operator-set value) for the price-change currency-mismatch guard.
 | `OrderMessageTypeSender` | Send one of the message types the channel offers for an order, for a channel that passes no buyer messages (Amazon SP-API Messaging). | `listOrderMessageTypes` · `sendOrderMessageType` | `isOrderMessageTypeSender` |
 | `OrderCustomerNoteWriter` | Read and write the note the buyer sees on the order (WooCommerce customer notes, appended; Shoper public note, replaced). | `getOrderCustomerNotes` · `writeOrderCustomerNote` | `isOrderCustomerNoteWriter` |
 | `BuyerReturnCommentReader` | Read what the buyer wrote when filing a return (Erli). Read-only. | `getBuyerReturnComments` | `isBuyerReturnCommentReader` |
-| `OrderEmailReachesBuyer` | Marker: mail sent to the email address on the order reaches the buyer, so the contact card offers an email form (#4735). Only for a channel without messages. InPost Von Halsky. | `orderEmailReachesBuyer` (always `true`) | `isOrderEmailReachesBuyer` |
+| `OrderEmailReachesBuyer` | Marker: mail sent to the email address on the order reaches the buyer, so the contact card offers an email form (#4735). Only for a channel without messages. A source that cannot hold a sales document and declares it gets the document by email by default (#4768, `config.documentEmailToBuyer`). InPost Von Halsky. | `orderEmailReachesBuyer` (always `true`) | `isOrderEmailReachesBuyer` |
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
-`ReturnDecliner` - Allegro and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify. `RefundSourceReader` - Allegro and InPost Von Halsky.
+`ReturnDecliner` - Allegro and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify.
+`RefundSourceReader` - Allegro, InPost Von Halsky, PrestaShop, Shopify and WooCommerce. Each declares `refundObservationDefault`
+in its manifest (`'on'` for InPost Von Halsky, whose order shows no refund; `'off'` for the other four), and a connection
+turns the read on or off with `config.refundObservation` (#4767); `scripts/check-refund-observation-declarations.mjs` keeps
+the declaration and the method in step.
 `OrderCancelPreflight` - InPost Von Halsky.
-`OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.
+`OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro. Every other source gets an
+issued document by email to the buyer instead when `config.documentEmailToBuyer` is `true`, or when the
+connection made no choice and the source declares `OrderEmailReachesBuyer` (#4768). InPost Von Halsky declares it.
 `OrderFulfillmentReadback` - Allegro, Amazon, Shoper and Shopify.
 `OrderDeliveryUpdater` - Shopify. `OrderContactRefresher` - Shoper and Shopify.
 `RefundExecutor` - Shopify (opt-in, `config.refundsThroughShopify`) and Amazon
