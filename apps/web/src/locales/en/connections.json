@@ -2229,6 +2229,7 @@
     "tokenRequired": "Bridge token is required - {product}'s bridge rejects every request without it."
   },
   "testOutcome": {
+    "account-blocked": "The platform has blocked this account. Unblock it there, then test again.",
     "failed": "The test failed.",
     "misconfigured": "Some settings or credentials are missing or invalid.",
     "missing-permissions": "The credentials work, but the platform withholds permissions the connection needs.",

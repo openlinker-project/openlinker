@@ -296,6 +296,7 @@ export interface ConnectionJobHistory {
 export const ConnectionTestOutcomeValues = [
   'ok',
   'unauthorized',
+  'account-blocked',
   'unreachable',
   'timeout',
   'not-found',

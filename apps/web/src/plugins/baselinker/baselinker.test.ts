@@ -1,0 +1,82 @@
+/**
+ * baselinkerPlugin tests (#4709)
+ *
+ * The plugin's static surface, its API namespace, and how the stored config maps
+ * onto the edit form.
+ *
+ * @module plugins/baselinker
+ */
+import { describe, expect, it, vi } from 'vitest';
+
+import { createBaselinkerApi } from '../../features/baselinker';
+import { mergeStructuredIntoConfig } from '../../features/connections';
+import { plugins } from '../index';
+import { baselinkerConnectionConfig } from './baselinker-connection-config';
+import { baselinkerPlugin } from './index';
+
+const STORED = { inventoryId: 307, priceGroupId: 106, language: 'pl', custom: 'kept' };
+
+describe('baselinkerPlugin', () => {
+  it('should be registered under the baselinker platform and shown as Base', () => {
+    expect(plugins).toContain(baselinkerPlugin);
+    expect(baselinkerPlugin.platformType).toBe('baselinker');
+    expect(baselinkerPlugin.platform?.displayName).toBe('Base');
+    expect(baselinkerPlugin.platform?.setupCard?.to).toBe('/connections/new/baselinker');
+    expect((baselinkerPlugin.build?.routes ?? []).map((route) => route.path)).toEqual([
+      'connections/new/baselinker',
+    ]);
+  });
+});
+
+describe('createBaselinkerApi', () => {
+  it('should send the pasted token in the body, never in the address', async () => {
+    const request = vi.fn().mockResolvedValue({ catalogues: [] });
+
+    await createBaselinkerApi(request).listCataloguesForToken('secret');
+
+    expect(request).toHaveBeenCalledWith('/integrations/baselinker/catalogues', {
+      method: 'POST',
+      body: JSON.stringify({ token: 'secret' }),
+    });
+  });
+});
+
+describe('baselinkerConnectionConfig', () => {
+  it('should read the stored numbers as picker values', () => {
+    expect(baselinkerConnectionConfig.readConfigToForm(STORED)).toEqual({
+      baselinkerPriceGroupId: '106',
+      baselinkerLanguage: 'pl',
+    });
+  });
+
+  it('should save a price group as a number and keep the rest of the config', () => {
+    expect(
+      mergeStructuredIntoConfig(
+        STORED,
+        { baselinkerPriceGroupId: '105' },
+        baselinkerConnectionConfig
+      )
+    ).toEqual({ ...STORED, priceGroupId: 105 });
+  });
+
+  it('should clear the language with null, which the save merge cannot bring back', () => {
+    expect(baselinkerConnectionConfig.applyToConfig(STORED, { baselinkerLanguage: '' })).toEqual({
+      ...STORED,
+      language: null,
+    });
+  });
+
+  it.each([
+    ['baselinkerPriceGroupId', '', false],
+    ['baselinkerPriceGroupId', '12a', false],
+    ['baselinkerPriceGroupId', '105', true],
+    ['baselinkerLanguage', 'polish', false],
+    ['baselinkerLanguage', '', true],
+  ])('should judge %s = "%s" as valid: %s', (field, value, valid) => {
+    const rule =
+      baselinkerConnectionConfig.schemaShape[
+        field as keyof typeof baselinkerConnectionConfig.schemaShape
+      ];
+    expect(rule?.safeParse(value).success).toBe(valid);
+  });
+});

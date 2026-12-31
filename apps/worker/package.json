@@ -38,6 +38,7 @@
     "@openlinker/integrations-ksef": "workspace:*",
     "@openlinker/integrations-prestashop": "workspace:*",
     "@openlinker/integrations-amazon": "workspace:*",
+    "@openlinker/integrations-baselinker": "workspace:*",
     "@openlinker/integrations-shoper": "workspace:*",
     "@openlinker/integrations-furgonetka": "workspace:*",
     "@openlinker/integrations-shopify": "workspace:*",

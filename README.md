@@ -52,6 +52,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[WooCommerce](./libs/integrations/woocommerce/)** *([guide](./libs/integrations/woocommerce/docs/setup-guide.md))* | Shop *(source + destination + inventory)* | ✅ Live |
 | **[Shoper](./libs/integrations/shoper/)** | Shop *(source + destination + inventory, product publish)* | ✅ Live |
 | **[Shopify](./libs/integrations/shopify/)** *([guide](./libs/integrations/shopify/docs/setup-guide.md))* | Shop *(source + destination + inventory, product publish, returns)* | ✅ Live |
+| **[Base](./libs/integrations/baselinker/)** *(formerly BaseLinker, [guide](./libs/integrations/baselinker/docs/setup-guide.md))* | Product catalogue *(read only: no stock, no orders)* | ✅ Live, early |
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
 | **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
@@ -84,7 +85,7 @@ OpenLinker is built around a small set of capability ports. Each integration imp
 
 | Capability | What it does | Integrations |
 |---|---|---|
-| **Catalog & inventory** | Read products, variants, and stock from a master shop | PrestaShop · WooCommerce · Shoper · Shopify · Subiekt GT · Amazon *(FBA stock)* |
+| **Catalog & inventory** | Read products, variants, and stock from a master shop | PrestaShop · WooCommerce · Shoper · Shopify · Subiekt GT · Amazon *(FBA stock)* · Base *(products only)* |
 | **Orders** | Ingest from any source *(event journal or watermark)*; create + manage them in a destination shop | PrestaShop *(source + destination)* · WooCommerce *(source + destination)* · Shoper *(source + destination)* · Shopify *(source + destination)* · Subiekt GT *(source + destination)* · Allegro *(source)* · Erli *(source)* · Amazon *(source)* |
 | **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · Amazon · WooCommerce and Shopify *(stock write-back only)* |
 | **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · Amazon *(read only)* |

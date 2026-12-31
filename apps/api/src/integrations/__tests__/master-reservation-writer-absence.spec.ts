@@ -49,6 +49,7 @@ import type { AdapterMetadata } from '@openlinker/core/integrations';
 
 import { allegroAdapterManifest } from '@openlinker/integrations-allegro';
 import { amazonAdapterManifest } from '@openlinker/integrations-amazon';
+import { baselinkerAdapterManifest } from '@openlinker/integrations-baselinker';
 import { dhlAdapterManifest } from '@openlinker/integrations-dhl-parcel';
 import { dpdAdapterManifest } from '@openlinker/integrations-dpd-polska';
 import { eparagonyAdapterManifest } from '@openlinker/integrations-eparagony';
@@ -67,6 +68,7 @@ const DEFERRED_CAPABILITY = 'MasterReservationWriter';
 const MANIFESTS: ReadonlyArray<readonly [string, AdapterMetadata]> = [
   ['allegro', allegroAdapterManifest],
   ['amazon', amazonAdapterManifest],
+  ['baselinker', baselinkerAdapterManifest],
   ['dhl-parcel', dhlAdapterManifest],
   ['dpd-polska', dpdAdapterManifest],
   ['eparagony', eparagonyAdapterManifest],

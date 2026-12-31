@@ -237,6 +237,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/amazon/src/$1',
     ),
+    '^@openlinker/integrations-baselinker$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/baselinker/src/index.ts',
+    ),
+    '^@openlinker/integrations-baselinker/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/baselinker/src/$1',
+    ),
     '^@openlinker/integrations-shoper$': path.resolve(
       __dirname,
       '../../../libs/integrations/shoper/src/index.ts',

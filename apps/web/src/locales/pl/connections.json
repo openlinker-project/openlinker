@@ -2287,6 +2287,7 @@
     "tokenRequired": "Token mostka jest wymagany - mostek {product} odrzuca każde zapytanie bez niego."
   },
   "testOutcome": {
+    "account-blocked": "Platforma zablokowała to konto. Odblokuj je tam i przetestuj połączenie ponownie.",
     "failed": "Test się nie powiódł.",
     "misconfigured": "Brakuje części ustawień lub danych logowania albo są nieprawidłowe.",
     "missing-permissions": "Dane logowania działają, ale platforma nie nadała uprawnień, których potrzebuje połączenie.",

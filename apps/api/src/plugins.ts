@@ -45,6 +45,7 @@ import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
 import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
 import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
 import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
+import { BaselinkerIntegrationModule } from '@openlinker/integrations-baselinker';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -94,6 +95,9 @@ export const apiPlugins: PluginEntry[] = [
   // single-use refresh token (refreshed under a lock), tester and classifiers.
   // The shipping capability joins with its adapter.
   FurgonetkaIntegrationModule,
+  // #4709: Base (formerly BaseLinker), read only - ProductMaster over one Base
+  // catalogue. No stock and no orders.
+  BaselinkerIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB). NOT a plugin - it
   // registers no adapter manifest and exposes no capability; it appears here
   // purely as a module-composition seam, exactly as AiIntegrationModule does.
