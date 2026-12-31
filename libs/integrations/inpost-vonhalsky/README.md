@@ -42,6 +42,11 @@ The form in the OpenLinker UI is `/connections/new/inpost-vonhalsky`. It creates
 | `masterCatalogConnectionId` | UUID, optional | The connection that owns the product catalog. |
 | `rateLimit` | optional | InPost publishes no limits, so the plugin sets no default. |
 
+`environment` and `organizationId` name the store. After the create, the config validator refuses a change of
+either one (HTTP 400, naming the field), and the edit page shows both read-only. The offer and order links, the
+cursors and the stock writes of a connection belong to one store, so another store needs a new connection. A
+value that was never saved, or that is not readable, can still be set.
+
 ## Test connection
 
 *Test connection* logs in and reads one order. It does not keep the order.

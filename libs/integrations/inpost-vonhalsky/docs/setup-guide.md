@@ -44,8 +44,12 @@ If the test fails, OpenLinker says what to correct:
 | The message is about | What to do |
 |---|---|
 | The client ID or the client secret | Check both keys and the environment. If you lost the secret, create a new application. |
-| The organization | Copy the *Organization ID* again. The keys are correct. |
+| The organization | Compare the *Organization ID* with the Merchant Portal. The keys are correct. If the ID is wrong, add a new connection. |
 | The permissions | Select all five scopes. If you cannot change them, create a new application and replace the keys in the connection settings. |
+
+The environment and the *Organization ID* cannot change after the connection is created. The offers and orders
+that OpenLinker links belong to that store. To use another store or environment, add a new connection, and archive
+the old one if you do not need it.
 
 The test cannot check the scopes `api:offers:write` and `api:orders:write`. InPost shows a missing one only
 when OpenLinker writes.

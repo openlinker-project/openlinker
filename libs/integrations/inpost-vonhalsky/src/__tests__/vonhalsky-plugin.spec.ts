@@ -89,6 +89,52 @@ describe('Von Halsky shape validators', () => {
     expect((error as InvalidConnectionConfigException).errors.map((e) => e.path)).toEqual(['organizationId']);
   });
 
+  it('should refuse a change of the environment or the organization ID on an update', async () => {
+    const previous = { environment: 'stage', organizationId: ORGANIZATION_ID };
+    const error = await caught(
+      config.validate(
+        { environment: 'production', organizationId: '11111111-2222-4333-8444-555555555555' },
+        { previous },
+      ),
+    );
+    expect(error).toBeInstanceOf(InvalidConnectionConfigException);
+    expect((error as InvalidConnectionConfigException).errors.map((e) => e.path)).toEqual([
+      'environment',
+      'organizationId',
+    ]);
+  });
+
+  it('should accept an update that keeps the store, whatever the letter case of the ID', async () => {
+    const previous = { environment: 'stage', organizationId: ORGANIZATION_ID };
+    await expect(
+      config.validate(
+        { environment: 'stage', organizationId: ORGANIZATION_ID.toUpperCase(), extra: 1 },
+        { previous },
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('should let an update fill in a store that was never set', async () => {
+    await expect(
+      config.validate(
+        { environment: 'stage', organizationId: ORGANIZATION_ID },
+        { previous: { environment: 'stage', organizationId: 'not-a-uuid' } },
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      config.validate(
+        { environment: 'production', organizationId: ORGANIZATION_ID },
+        { previous: { organizationId: ORGANIZATION_ID } },
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('should accept a new store on create', async () => {
+    await expect(
+      config.validate({ environment: 'stage', organizationId: ORGANIZATION_ID }, {}),
+    ).resolves.toBeUndefined();
+  });
+
   it('should name the missing key and not quote the other one', async () => {
     const error = (await caught(credentials.validate({ clientId: 'visible-id' }))) as Error;
     expect(error).toBeInstanceOf(InvalidCredentialsShapeException);

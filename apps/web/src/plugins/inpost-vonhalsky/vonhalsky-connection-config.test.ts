@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { mergeStructuredIntoConfig } from '../../features/connections';
-import { vonHalskyConnectionConfig } from './vonhalsky-connection-config';
+import { readFixedVonHalskyStore, vonHalskyConnectionConfig } from './vonhalsky-connection-config';
 
 const ORGANIZATION_ID = '0cd818aa-bd74-4094-bc91-14c520cfed62';
 const STORED = { environment: 'stage', organizationId: ORGANIZATION_ID, masterCatalogConnectionId: 'shop-1' };
@@ -35,5 +35,14 @@ describe('vonHalskyConnectionConfig', () => {
     const rule = vonHalskyConnectionConfig.schemaShape.vonHalskyOrganizationId;
     expect(rule?.safeParse('12345').success).toBe(false);
     expect(rule?.safeParse(ORGANIZATION_ID).success).toBe(true);
+  });
+
+  it('should fix only the saved store fields that can be read', () => {
+    expect(readFixedVonHalskyStore(STORED)).toEqual({ environment: 'stage', organizationId: ORGANIZATION_ID });
+    expect(readFixedVonHalskyStore({ environment: 'qa', organizationId: '12345' })).toEqual({
+      environment: null,
+      organizationId: null,
+    });
+    expect(readFixedVonHalskyStore({})).toEqual({ environment: null, organizationId: null });
   });
 });

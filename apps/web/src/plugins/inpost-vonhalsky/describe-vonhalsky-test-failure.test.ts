@@ -29,14 +29,14 @@ const MISSING_SCOPE = failed({
 
 const CAUSES: ReadonlyArray<[string, ConnectionTestResult, RegExp]> = [
   ['a wrong secret', failed({ outcome: 'unauthorized', status: 401 }), /create a new application/],
-  ['a wrong organization', failed({ outcome: 'misconfigured', status: 403 }), /Copy the Organization ID again/],
+  ['a wrong organization', failed({ outcome: 'misconfigured', status: 403 }), /If it is different, add a new connection/],
   ['an incomplete connection', failed({ outcome: 'misconfigured' }), /fill them in/],
   ['a missing permission', MISSING_SCOPE, /api:orders:read/],
   ['a login that refuses the permissions', failed({ outcome: 'missing-permissions' }), /all five permissions/],
   ['no answer', failed({ outcome: 'timeout' }), /did not answer/],
   ['an unreachable service', failed({ outcome: 'unreachable' }), /did not answer/],
   ['a refusal without a status', failed({ outcome: 'unexpected-status' }), /does not understand/],
-  ['a permanent refusal', failed({ outcome: 'unexpected-status', status: 404 }), /HTTP 404.*Open the connection settings/],
+  ['a permanent refusal', failed({ outcome: 'unexpected-status', status: 404 }), /HTTP 404.*add a new connection/],
   ['too many requests', failed({ outcome: 'unexpected-status', status: 429 }), /HTTP 429.*Test again in a few minutes/],
   ['a server error', failed({ outcome: 'unexpected-status', status: 503 }), /HTTP 503.*Test again in a few minutes/],
 ];
