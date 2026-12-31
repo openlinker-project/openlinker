@@ -204,7 +204,11 @@ operator-set value) for the price-change currency-mismatch guard.
 
 **Adapter coverage:** `ReturnSourceReader` - Allegro, Amazon, Erli, InPost Von Halsky, PrestaShop (module 1.12.0) and Shopify.
 `EmbeddedReturnsReader` - Erli.
-`ReturnDecliner` - Allegro, InPost Von Halsky and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify. `RefundSourceReader` - Allegro and InPost Von Halsky.
+`ReturnDecliner` - Allegro, InPost Von Halsky and Shopify. `CommissionRefundClaimer` - Allegro. `ComplaintResponder` - Allegro (claims). `ReturnAuthorizer` - Shopify.
+`RefundSourceReader` - Allegro, InPost Von Halsky, PrestaShop, Shopify and WooCommerce. Each declares `refundObservationDefault`
+in its manifest (`'on'` for InPost Von Halsky, whose order shows no refund; `'off'` for the other four), and a connection
+turns the read on or off with `config.refundObservation` (#4767); `scripts/check-refund-observation-declarations.mjs` keeps
+the declaration and the method in step.
 `OrderCancelPreflight`, `RefundFeedReader` and `RefundPaymentReader` - InPost Von Halsky. `RefundPaymentRetrier` - InPost Von Halsky (opt-in, with `RefundExecutor`).
 `OrderBillingDocumentUploader` and `OrderBillingDocumentLinker` - Allegro.
 `OrderFulfillmentReadback` - Allegro, Amazon, Shoper and Shopify.

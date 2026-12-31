@@ -30,7 +30,9 @@
 # default for every self-hosted instance — emits `noindex` (#3709).
 # On the build machine's own platform: the output is static files, so a
 # multi-arch build (#1497) compiles once.
-FROM --platform=$BUILDPLATFORM node:22.24.0-alpine3.24 AS build
+# The default is for builds without buildx, where BUILDPLATFORM is empty. It is not
+# the host's platform: an arm64 host without buildx needs amd64 emulation.
+FROM --platform=${BUILDPLATFORM:-linux/amd64} node:22.24.0-alpine3.24 AS build
 
 # Pinned to match the repo's packageManager field (package.json).
 RUN npm install -g pnpm@10.33.4
@@ -122,7 +124,7 @@ ENV OPENLINKER_API_BASE_URL= OPENLINKER_DEFAULT_UI_LOCALE=
 ENV NGINX_ENVSUBST_FILTER=^OPENLINKER_
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 # Refuses a value that would break that file. 15 = before the envsubst step (20).
-COPY --chmod=755 apps/web/check-openlinker-config.sh /docker-entrypoint.d/15-check-openlinker-config.sh
+COPY apps/web/check-openlinker-config.sh /docker-entrypoint.d/15-check-openlinker-config.sh
 # Outside conf.d/ on purpose: nginx auto-includes conf.d/*.conf at http level,
 # where a bare add_header would apply on its own; nginx.conf includes it by
 # path inside each block instead.

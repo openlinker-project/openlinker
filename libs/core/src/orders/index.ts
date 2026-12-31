@@ -801,8 +801,13 @@ export type {
 } from './domain/types/refund-payment.types';
 export { RefundPaymentRetryRefusedError } from './domain/exceptions/refund-payment-retry-refused.error';
 export {
+  isPresentButInvalidRefundObservation,
   isRefundObservationEnabled,
+  isRefundObservationOn,
+  readRefundObservationSetting,
+  REFUND_OBSERVATION_CONFIG_KEY,
   REFUND_OBSERVATION_ENV_VAR,
+  resolveRefundObservationDefault,
 } from './domain/types/refund-observation-flag.types';
 export type {
   ITaxRateBackfillService,
