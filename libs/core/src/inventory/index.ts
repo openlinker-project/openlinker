@@ -111,6 +111,8 @@ export {
   PublishControlResult,
 } from './application/services/availability.service.interface';
 export { AvailabilityService } from './application/services/availability.service';
+export { IStockSourceService } from './application/services/stock-source.service.interface';
+export { StockSourceService } from './application/services/stock-source.service';
 export { IReservationService } from './application/services/reservation.service.interface';
 export type {
   IMasterAbsorbedReservationService,

@@ -41,6 +41,8 @@ import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   type ConnectionPort,
   type IIdentifierMappingService,
+  readSendsPrices,
+  readSendsStock,
 } from '@openlinker/core/identifier-mapping';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
@@ -314,6 +316,16 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
    */
   private async publishPrice(input: PriceChangeApplyInput): Promise<void> {
     const connection = await this.connections.get(input.destinationConnectionId);
+    // #4775 - the operator switched price sending off for this channel. The
+    // detection opens no episode for it, so this catches an accept or a job
+    // queued before the switch went off. Terminal: a retry is told the same.
+    if (!readSendsPrices(connection.config)) {
+      throw new PriceChangeApplyPermanentError(
+        `Price sending is off for connection=${input.destinationConnectionId} ` +
+          `(config.sendPrices=false) - nothing was written`
+      );
+    }
+    const sendsStock = readSendsStock(connection.config);
     const metadata = await this.integrationsService.resolveAdapterMetadata({
       platformType: connection.platformType,
       adapterKey: connection.adapterKey,
@@ -346,7 +358,7 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
         return;
       }
       if (hasProductPublisher) {
-        await this.publishToShop(input);
+        await this.publishToShop(input, sendsStock);
         return;
       }
       throw new PriceChangeApplyPermanentError(
@@ -357,7 +369,7 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
     }
 
     if (hasProductPublisher) {
-      await this.publishToShop(input);
+      await this.publishToShop(input, sendsStock);
       return;
     }
 
@@ -466,7 +478,7 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
     return (report.frozenFields ?? []).some((entry) => entry.field === 'price');
   }
 
-  private async publishToShop(input: PriceChangeApplyInput): Promise<void> {
+  private async publishToShop(input: PriceChangeApplyInput, sendsStock: boolean): Promise<void> {
     // #3161 review: passing only `{stock, status, price}` would leave
     // `destinationCategoryIds` / `parameters` / `content` all re-DERIVED by
     // the builder on every price-only change — re-provisioning the shop's
@@ -544,6 +556,17 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
     if (isShopProductPriceUpdater(adapter)) {
       await this.publishShopPriceOnly(adapter, input, externalOfferId);
       return;
+    }
+
+    // #4775 - this shop can take a price only inside a full publish, which
+    // sends stock too. With stock sending off that would write stock the
+    // operator stopped, so the price is not sent either.
+    if (!sendsStock) {
+      throw new PriceChangeApplyPermanentError(
+        `Stock sending is off for connection=${input.destinationConnectionId} ` +
+          `(config.sendStock=false) and this shop can only take a price together with stock - ` +
+          `nothing was written`
+      );
     }
 
     await this.publishToShopGuarded(input, snapshot, externalOfferId);
@@ -703,9 +726,10 @@ export class PriceChangeApplyService implements IPriceChangeApplyService {
   private async resolveShopStock(
     input: PriceChangeApplyInput
   ): Promise<{ quantity: number; observedAt: string | null }> {
-    const [availability] = await this.inventoryQuery.getAvailabilityByVariantIds([
-      input.productVariantId,
-    ]);
+    const [availability] = await this.inventoryQuery.getAvailabilityByVariantIds(
+      [input.productVariantId],
+      { forPublish: true }
+    );
     if (!availability || availability.availableToPromise === null) {
       throw new AvailabilityUnknownError(input.destinationConnectionId, input.productVariantId);
     }

@@ -63,6 +63,7 @@ describe('MarketplaceOfferFieldUpdateHandler', () => {
   let integrationsService: { getCapabilityAdapter: jest.Mock };
   let productsService: { getVariant: jest.Mock };
   let taxRateJournal: { record: jest.Mock; getLatestPerConnection: jest.Mock };
+  let connections: { get: jest.Mock };
   let handler: MarketplaceOfferFieldUpdateHandler;
 
   /**
@@ -99,11 +100,13 @@ describe('MarketplaceOfferFieldUpdateHandler', () => {
       record: jest.fn().mockResolvedValue(null),
       getLatestPerConnection: jest.fn().mockResolvedValue([]),
     };
+    connections = { get: jest.fn().mockResolvedValue({ config: {} }) };
     handler = new MarketplaceOfferFieldUpdateHandler(
       identifierMapping as never,
       integrationsService as never,
       productsService as never,
       taxRateJournal as never,
+      connections as never,
     );
   });
 
@@ -137,6 +140,25 @@ describe('MarketplaceOfferFieldUpdateHandler', () => {
         },
       }),
     );
+  });
+
+  it('should drop the price and send the rest when the channel price sending is off (#4775)', async () => {
+    wireAdapter();
+    connections.get.mockResolvedValue({ config: { sendPrices: false } });
+
+    await handler.execute(makeJob({ title: 'Title', price: { amount: '9.99', currency: 'PLN' } }));
+
+    expect(firstCommand().fields).toEqual({ title: 'Title' });
+  });
+
+  it('should send nothing when the update carried only a price and price sending is off (#4775)', async () => {
+    wireAdapter();
+    connections.get.mockResolvedValue({ config: { sendPrices: false } });
+
+    const result = await handler.execute(makeJob({ price: { amount: '9.99', currency: 'PLN' } }));
+
+    expect(result).toEqual({ outcome: 'ok' });
+    expect(updateOfferFields).not.toHaveBeenCalled();
   });
 
   it('should pass non-description fields through untouched', async () => {

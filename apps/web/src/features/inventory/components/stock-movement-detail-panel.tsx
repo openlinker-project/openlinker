@@ -26,6 +26,9 @@ import {
   type StockHistoryContext,
 } from '../lib/stock-movement-view-model';
 
+/** `errorCode` of a push skipped because the channel's stock sending is off (#4775); `check-channel-writes-mirror.mjs`. */
+const STOCK_SENDING_OFF_PUSH_CODE = 'stock_sending_off';
+
 export interface StockMovementDetailPanelProps {
   row: InventoryMovementRow | null;
   context: StockHistoryContext;
@@ -94,7 +97,9 @@ function SentToChannels({
               {s.outcomes[push.outcome]}
             </StatusBadge>
             {push.outcome === 'skipped' ? (
-              <span className="stock-pushes__detail">{s.skippedHint}</span>
+              <span className="stock-pushes__detail">
+                {push.errorCode === STOCK_SENDING_OFF_PUSH_CODE ? s.stockSendingOffHint : s.skippedHint}
+              </span>
             ) : push.outcome === 'failed' && push.message ? (
               <span className="stock-pushes__detail">{push.message}</span>
             ) : null}

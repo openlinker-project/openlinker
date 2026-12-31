@@ -130,6 +130,7 @@ export class ConnectionController {
     // resolveRequiresCredentials itself.
     let requiresCredentials = true;
     let archivable = true;
+    let decrementsStockForOwnOrders = false;
     let publicConfigKeys: readonly string[] = [];
     try {
       const metadata = await this.integrationsService.resolveAdapterMetadata({
@@ -141,6 +142,7 @@ export class ConnectionController {
       defaultRateLimit = metadata.defaultRateLimit ?? null;
       requiresCredentials = resolveRequiresCredentials(metadata);
       archivable = resolveArchivable(metadata);
+      decrementsStockForOwnOrders = metadata.decrementsStockForOwnOrders === true;
       publicConfigKeys = metadata.publicConfigKeys ?? [];
     } catch (error) {
       // Unknown adapter (e.g., legacy row with unmapped platformType). Leave
@@ -165,6 +167,7 @@ export class ConnectionController {
       warnings,
       publicConfigKeys
     );
+    dto.decrementsStockForOwnOrders = decrementsStockForOwnOrders;
     dto.sharedWithSalesSpaceIds = (shares ?? (await this.salesSpaces.listShares()))
       .filter((share) => share.connectionId === connection.id)
       .map((share) => share.salesSpaceId);

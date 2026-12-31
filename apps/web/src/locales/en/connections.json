@@ -148,6 +148,20 @@
     "syncCapability": "Sync capability",
     "title": "Catalog replication"
   },
+  "channelWrites": {
+    "errorTitle": "Unable to save",
+    "prices": {
+      "off": "OpenLinker sends no prices to this channel. Price changes open no review and nothing is published.",
+      "on": "OpenLinker sends price changes to this channel.",
+      "title": "Send prices"
+    },
+    "stock": {
+      "off": "OpenLinker sends no stock to this channel, not even 0 for a deleted product. Listings are not created here either.",
+      "on": "OpenLinker sends stock to this channel.",
+      "title": "Send stock"
+    },
+    "title": "What OpenLinker sends to this channel"
+  },
   "codCurrencySupport": {
     "description": "The carrier collects cash on delivery in these currencies.",
     "label": "Supported COD currencies"
@@ -1922,6 +1936,12 @@
     "readOnly": "Read-only. <link>Manage in Settings → Sales documents routing</link>",
     "status": "Status",
     "title": "Sales document"
+  },
+  "selfDecrementingMaster": {
+    "offBody": "Keep packing in OpenLinker off while this system still serves sales channels. OpenLinker would take the sold units off a second time.",
+    "offTitle": "{connection} takes units off its own stock for the orders it pulls",
+    "onBody": "Packing in OpenLinker is on. For an order this system also pulls, the units come off twice. Turn packing in OpenLinker off until this system no longer serves sales channels.",
+    "onTitle": "{connection} and OpenLinker both take units off"
   },
   "setDefaultBankAccount": {
     "errorDescription": "The account was saved in OpenLinker but the invoicing provider still shows the previous default. {message}",

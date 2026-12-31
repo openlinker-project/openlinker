@@ -1636,6 +1636,13 @@
     "selectPlaceholder": "Wybierz…",
     "showOptional": "Pokaż pola opcjonalne ({count})"
   },
+  "channelWritesOff": {
+    "both": "{connection}: OpenLinker nie wysyła stanów ani cen.",
+    "change": "Zmień",
+    "prices": "{connection}: OpenLinker nie wysyła cen.",
+    "stock": "{connection}: OpenLinker nie wysyła stanów.",
+    "title": "Niektóre kanały nie dostają od OpenLinkera stanów albo cen"
+  },
   "duplicateGuardModal": {
     "cancel": "Wróć",
     "confirmMarketplace": "Opublikuj pozostałe warianty",

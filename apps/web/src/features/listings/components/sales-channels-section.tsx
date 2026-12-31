@@ -145,7 +145,9 @@ function ChannelRow({ row, info, detail, canWrite, pick, copy }: RowProps): Reac
   let action: ReactNode = null;
   if (canWrite && row.state === 'on_sale' && row.hold?.outcomeReason === 'stock_sync_off') {
     action = (
-      <Link className="button button--secondary" to={`/connections/${row.connectionId}/edit`}>
+      // The stock-updates role and the "send stock" switch (#4775) sit together
+      // on the connection page, under its roles.
+      <Link className="button button--secondary" to={`/connections/${row.connectionId}#channel-writes`}>
         {copy.turnOnStockSync}
       </Link>
     );

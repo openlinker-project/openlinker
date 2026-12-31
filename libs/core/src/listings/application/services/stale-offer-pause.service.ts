@@ -27,6 +27,10 @@
  *     otherwise the hold records why it could not be stopped and the product
  *     page asks the operator to act.
  *
+ * A channel whose stock sending is switched off (#4775, `config.sendStock`)
+ * gets nothing: no quantity 0 and no hiding. The hold records `not_possible`
+ * with `stock_sync_off`, so the sweep tries again once stock sending is on.
+ *
  * Every outcome is recorded as a `ListingSaleHold`. A hold whose write was
  * applied is not re-applied by the sweep (an operator may have reasons to
  * look at the shop product); a failed or impossible one is re-evaluated, so
@@ -44,6 +48,9 @@ import {
   IIdentifierMappingService,
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   CORE_ENTITY_TYPE,
+  CONNECTION_PORT_TOKEN,
+  ConnectionPort,
+  readSendsStock,
 } from '@openlinker/core/identifier-mapping';
 import {
   BUNDLE_DEFINITION_SERVICE_TOKEN,
@@ -117,8 +124,30 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
     @Inject(LISTING_SALE_HOLD_REPOSITORY_TOKEN)
     private readonly holds: ListingSaleHoldRepositoryPort,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
-    private readonly integrations: IIntegrationsService
+    private readonly integrations: IIntegrationsService,
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connections: ConnectionPort
   ) {}
+
+  /**
+   * The channel's "send stock" switch (#4775), read once per connection per
+   * run. A connection that cannot be read keeps the default (send): the write
+   * itself fails for it later, with its own error.
+   */
+  private stockSendingReader(): (connectionId: string) => Promise<boolean> {
+    const memo = new Map<string, Promise<boolean>>();
+    return (connectionId) => {
+      let found = memo.get(connectionId);
+      if (!found) {
+        found = this.connections
+          .get(connectionId)
+          .then((connection) => readSendsStock(connection.config))
+          .catch(() => true);
+        memo.set(connectionId, found);
+      }
+      return found;
+    };
+  }
 
   async pauseOffersForVariants(input: {
     variantIds: readonly string[];
@@ -134,6 +163,7 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
         : (await this.productsService.getVariantsByProductId(input.internalProductId)).map((v) => v.id);
     const result = emptyResult(variantIds.length);
     const productIds = new Set<string>();
+    const sendsStock = this.stockSendingReader();
 
     for (const variantId of variantIds) {
       const variant = await this.productsService.getVariant(variantId);
@@ -148,7 +178,7 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
 
       const offerMappings = await this.identifierMapping.getExternalIds(CORE_ENTITY_TYPE.Offer, variantId);
       for (const mapping of offerMappings) {
-        await this.pauseOffer(result, variant, mapping.connectionId, mapping.externalId, variant.staleAt);
+        await this.pauseOffer(result, variant, mapping.connectionId, mapping.externalId, variant.staleAt, sendsStock);
       }
     }
 
@@ -156,12 +186,12 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
     // are paused like the stale variant's own. Re-verified inside, never taken
     // from the event.
     const bundles = await this.bundleDefinitions.findCurrentContainingComponents(variantIds);
-    const bundleResult = await this.pauseBundles(bundles, undefined);
+    const bundleResult = await this.pauseBundles(bundles, undefined, sendsStock);
     result.offersPaused += bundleResult.paused;
     result.offersSkipped += bundleResult.skipped;
 
     for (const productId of productIds) {
-      await this.pauseShopListings(result, productId, null);
+      await this.pauseShopListings(result, productId, null, sendsStock);
     }
 
     this.logger.warn(
@@ -182,14 +212,15 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
 
     const result = emptyResult(staleMappedVariants.length);
     result.variantsStillStale = staleMappedVariants.length;
+    const sendsStock = this.stockSendingReader();
 
     for (const row of staleMappedVariants) {
       const variant = await this.productsService.getVariant(row.variantId);
       if (!variant) continue;
-      await this.pauseOffer(result, variant, connectionId, row.externalOfferId, row.staleAt);
+      await this.pauseOffer(result, variant, connectionId, row.externalOfferId, row.staleAt, sendsStock);
     }
     for (const productId of staleShopProductIds) {
-      await this.pauseShopListings(result, productId, connectionId);
+      await this.pauseShopListings(result, productId, connectionId, sendsStock);
     }
 
     // The persisted-state half for bundles (#3931): a bundle whose component is
@@ -198,7 +229,8 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
     // small read per tick.
     const bundleResult = await this.pauseBundles(
       await this.bundleDefinitions.list(),
-      connectionId
+      connectionId,
+      sendsStock
     );
     result.variantsConsidered += bundleResult.considered;
     result.variantsStillStale += bundleResult.considered;
@@ -216,8 +248,29 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
     variant: ProductVariant,
     connectionId: string,
     externalOfferId: string,
-    staleAt: Date
+    staleAt: Date,
+    sendsStock: (connectionId: string) => Promise<boolean>
   ): Promise<void> {
+    if (!(await sendsStock(connectionId))) {
+      this.logger.warn(
+        `stale_pause_suppressed_stock_sending_off connection=${connectionId} offer=${externalOfferId}`
+      );
+      result.offersSkipped += 1;
+      await this.recordHold({
+        connectionId,
+        entityType: 'Offer',
+        externalId: externalOfferId,
+        externalParentId: null,
+        internalProductId: variant.productId,
+        internalVariantId: variant.id,
+        method: 'none',
+        outcome: 'not_possible',
+        outcomeReason: 'stock_sync_off',
+        staleAt,
+        appliedAt: new Date(),
+      });
+      return;
+    }
     const enqueued = await this.enqueueStockZero({
       connectionId,
       externalId: externalOfferId,
@@ -250,7 +303,8 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
    */
   private async pauseBundles(
     bundles: readonly BundleDefinition[],
-    onlyConnectionId: string | undefined
+    onlyConnectionId: string | undefined,
+    sendsStock: (connectionId: string) => Promise<boolean>
   ): Promise<{ considered: number; paused: number; skipped: number }> {
     const counts = { considered: 0, paused: 0, skipped: 0 };
     if (bundles.length === 0) return counts;
@@ -280,6 +334,13 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
       );
       for (const mapping of offerMappings) {
         if (onlyConnectionId !== undefined && mapping.connectionId !== onlyConnectionId) continue;
+        if (!(await sendsStock(mapping.connectionId))) {
+          this.logger.warn(
+            `stale_pause_suppressed_stock_sending_off connection=${mapping.connectionId} offer=${mapping.externalId} bundle=${bundle.variantId}`
+          );
+          counts.skipped += 1;
+          continue;
+        }
         const paused = await this.enqueueStockZero({
           connectionId: mapping.connectionId,
           externalId: mapping.externalId,
@@ -304,7 +365,8 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
   private async pauseShopListings(
     result: StaleOfferPauseResult,
     productId: string,
-    onlyConnectionId: string | null
+    onlyConnectionId: string | null,
+    sendsStock: (connectionId: string) => Promise<boolean>
   ): Promise<void> {
     const variants = await this.productsService.getVariantsByProductId(productId);
     const stale = variants.filter((v) => v.isStale === true && v.staleAt);
@@ -329,6 +391,14 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
       const listings = variantListings.filter((l) => l.connectionId === connectionId);
       const parentExternalId = parentByConnection.get(connectionId) ?? null;
       try {
+        if (!(await sendsStock(connectionId))) {
+          await this.recordStockSendingOff(result, connectionId, productId, wholeProduct, {
+            parentExternalId,
+            listings,
+            staleAt,
+          });
+          continue;
+        }
         if (wholeProduct) {
           const hidden = await this.hideWholeProduct(result, {
             connectionId,
@@ -458,6 +528,72 @@ export class StaleOfferPauseService implements IStaleOfferPauseService {
         method: 'stock_zero',
         outcome: enqueued ? 'applied' : 'failed',
         outcomeReason: enqueued ? null : 'error',
+      });
+    }
+  }
+
+  /**
+   * Record why nothing was written to a shop whose stock sending is off
+   * (#4775): one `not_possible` hold per listing the pause would have
+   * stopped (the parent of a whole-product deletion, otherwise each deleted
+   * variation), so the product page says why it still sells. An `applied`
+   * hold is left alone.
+   */
+  private async recordStockSendingOff(
+    result: StaleOfferPauseResult,
+    connectionId: string,
+    productId: string,
+    wholeProduct: boolean,
+    target: {
+      parentExternalId: string | null;
+      listings: { externalId: string; variant: ProductVariant }[];
+      staleAt: Date;
+    }
+  ): Promise<void> {
+    const hideTarget = wholeProduct
+      ? (target.parentExternalId ?? target.listings[0]?.externalId ?? null)
+      : null;
+    const refs =
+      hideTarget !== null
+        ? [
+            {
+              externalId: hideTarget,
+              externalParentId: null,
+              internalVariantId: target.parentExternalId
+                ? null
+                : (target.listings[0]?.variant.id ?? null),
+              staleAt: target.staleAt,
+            },
+          ]
+        : target.listings.map((l) => ({
+            externalId: l.externalId,
+            externalParentId: target.parentExternalId,
+            internalVariantId: l.variant.id,
+            staleAt: l.variant.staleAt as Date,
+          }));
+    if (refs.length === 0) return;
+    const existing = await this.holds.findActiveByListings(
+      refs.map((r) => ({ connectionId, entityType: 'ShopProduct' as const, externalId: r.externalId }))
+    );
+    const applied = new Set(existing.filter((h) => h.outcome === 'applied').map((h) => h.externalId));
+    for (const ref of refs) {
+      if (applied.has(ref.externalId)) continue;
+      this.logger.warn(
+        `stale_pause_suppressed_stock_sending_off connection=${connectionId} shopProduct=${ref.externalId}`
+      );
+      result.shopListingsNotStopped += 1;
+      await this.recordHold({
+        connectionId,
+        entityType: 'ShopProduct',
+        externalId: ref.externalId,
+        externalParentId: ref.externalParentId,
+        internalProductId: productId,
+        internalVariantId: ref.internalVariantId,
+        method: 'none',
+        outcome: 'not_possible',
+        outcomeReason: 'stock_sync_off',
+        staleAt: ref.staleAt,
+        appliedAt: new Date(),
       });
     }
   }

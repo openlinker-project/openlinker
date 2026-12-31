@@ -43,6 +43,9 @@ export {
   resolveVariantGroupingModel,
   SYSTEM_CONNECTION_ID,
   canArchive,
+  sendsStockTo,
+  sendsPricesTo,
+  isSelfDecrementingMaster,
 } from './api/connections.types';
 
 // #3457 — the packing onboarding wizard writes connections through its own

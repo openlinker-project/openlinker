@@ -16,6 +16,7 @@ import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { IAvailabilityService } from '../availability.service.interface';
 import type { ISyncCursorsService, SyncLockPort } from '@openlinker/core/sync';
 import type { ChannelQuantityPushRepositoryPort } from '../../../domain/ports/channel-quantity-push-repository.port';
+import type { ConnectionPort } from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
 
 describe('InventorySyncService', () => {
@@ -26,6 +27,7 @@ describe('InventorySyncService', () => {
   let syncLock: jest.Mocked<SyncLockPort>;
   let syncCursors: jest.Mocked<ISyncCursorsService>;
   let pushes: jest.Mocked<ChannelQuantityPushRepositoryPort>;
+  let connections: { get: jest.Mock };
   /** In-memory stand-in for the durable per-offer observation mark. */
   let marks: Map<string, string>;
 
@@ -119,12 +121,15 @@ describe('InventorySyncService', () => {
       pruneOlderThan: jest.fn(),
     } as unknown as jest.Mocked<ChannelQuantityPushRepositoryPort>;
 
+    connections = { get: jest.fn().mockResolvedValue({ id: connectionId, config: {} }) };
+
     service = new InventorySyncService(
       integrationsService,
       availabilityService,
       syncLock,
       syncCursors,
-      pushes
+      pushes,
+      connections as unknown as ConnectionPort
     );
   });
 
@@ -726,6 +731,55 @@ describe('InventorySyncService', () => {
       });
 
       expect(result).toEqual({ succeeded: ['o1'], failed: [] });
+    });
+  });
+  describe('stock sending switch (#4775)', () => {
+    it('should write nothing and record skipped pushes when the channel stock sending is off', async () => {
+      connections.get.mockResolvedValue({ id: connectionId, config: { sendStock: false } });
+
+      const result = await service.updateOfferQuantities(connectionId, {
+        items: [
+          { offerId: 'offer-1', quantity: 5, observedAt: '2026-12-31T10:00:00.000Z' },
+          { offerId: 'offer-2', quantity: 0 },
+        ],
+      });
+
+      expect(result).toEqual({ succeeded: [], failed: [] });
+      expect(integrationsService.getCapabilityAdapter).not.toHaveBeenCalled();
+      expect(marketplace.updateOfferQuantity).not.toHaveBeenCalled();
+      expect(marketplace.updateOfferQuantitiesBatch).not.toHaveBeenCalled();
+      expect(pushes.appendMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          externalOfferId: 'offer-1',
+          outcome: 'skipped',
+          errorCode: 'stock_sending_off',
+          quantity: null,
+        }),
+        expect.objectContaining({
+          externalOfferId: 'offer-2',
+          outcome: 'skipped',
+          errorCode: 'stock_sending_off',
+          quantity: null,
+        }),
+      ]);
+    });
+
+    it('should write as before when the channel stock sending is on', async () => {
+      connections.get.mockResolvedValue({ id: connectionId, config: { sendStock: true } });
+
+      await service.updateOfferQuantity(connectionId, { offerId: 'offer-1', quantity: 3 });
+
+      expect(marketplace.updateOfferQuantity).toHaveBeenCalledWith(
+        expect.objectContaining({ offerId: 'offer-1', quantity: 3 })
+      );
+    });
+
+    it('should keep sending when the connection cannot be read', async () => {
+      connections.get.mockRejectedValue(new Error('gone'));
+
+      await service.updateOfferQuantity(connectionId, { offerId: 'offer-1', quantity: 3 });
+
+      expect(marketplace.updateOfferQuantity).toHaveBeenCalled();
     });
   });
 });

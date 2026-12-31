@@ -361,6 +361,8 @@
     "otherSystemBody": "Włączenie tego teraz sprawiłoby, że o tym samym decydowałyby dwa systemy, a OpenLinker przestałby decydować w ogóle. Najpierw sprawdź to na stronie Kto o czym decyduje.",
     "otherSystemTitle": "Inny system już decyduje, gdzie pakowane są zamówienia",
     "packers": "Pakowacze",
+    "selfDecrementingBody": "Jeśli włączysz teraz pakowanie, sztuki zamówienia, które pobiera też ten system, zejdą dwa razy. Poczekaj, aż przestanie obsługiwać kanały sprzedaży.",
+    "selfDecrementingTitle": "{names} też zdejmuje sztuki za zamówienia, które pobiera",
     "stillFilling": "jeszcze się uzupełnia",
     "stock": "Aktualne stany",
     "turnOn": "Zacznij pakować w OpenLinkerze",

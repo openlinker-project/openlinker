@@ -112,6 +112,17 @@ export interface ConnectionConfig {
    */
   catalogueMode?: string | null;
   /**
+   * Does OpenLinker send stock to this sales channel (#4775). Only `false` turns
+   * it off; absent or `null` keep sending. Read via `readSendsStock`
+   * (`channel-write-switches.types.ts`).
+   */
+  sendStock?: boolean | null;
+  /**
+   * Does OpenLinker send prices to this sales channel (#4775). Only `false`
+   * turns it off; absent or `null` keep sending. Read via `readSendsPrices`.
+   */
+  sendPrices?: boolean | null;
+  /**
    * Operator-defined payment-method map for an ORDER SOURCE connection (#3774):
    * `{ <the source's own payment identifier>: <neutral PaymentMethod> }`. It only
    * fills a method the platform itself reported as `unknown`, never overrides a

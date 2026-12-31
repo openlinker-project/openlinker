@@ -14,6 +14,7 @@ function baseProps(overrides: Partial<StepTurnOnProps> = {}): StepTurnOnProps {
   return {
     masterCount: 1,
     masterNames: 'My shop',
+    selfDecrementingMasterNames: null,
     stockDetail: '100 of 100 products',
     stockComplete: true,
     packerNames: 'anna',
@@ -45,6 +46,19 @@ describe('StepTurnOn', () => {
 
     fireEvent.click(screen.getByTestId('btn-go-step-2'));
     expect(onGoToStep).toHaveBeenCalledWith(WIZARD_STEPS.packers);
+  });
+
+  it('should warn, without blocking, when a product master takes units off by itself (#4775)', () => {
+    renderWithProviders(<StepTurnOn {...baseProps({ selfDecrementingMasterNames: 'Base' })} />);
+
+    expect(screen.getByTestId('alert-self-decrementing-master')).toHaveTextContent('Base');
+    expect(screen.getByTestId('btn-turn-on')).toBeEnabled();
+  });
+
+  it('should not warn when no product master takes units off by itself (#4775)', () => {
+    renderWithProviders(<StepTurnOn {...baseProps()} />);
+
+    expect(screen.queryByTestId('alert-self-decrementing-master')).not.toBeInTheDocument();
   });
 
   it('should disable turning on when another system already decides', () => {

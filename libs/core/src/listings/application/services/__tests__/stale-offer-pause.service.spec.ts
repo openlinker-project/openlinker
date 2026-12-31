@@ -16,6 +16,7 @@
  */
 import { StaleOfferPauseService } from '../stale-offer-pause.service';
 import type {
+  ConnectionPort,
   IIdentifierMappingService,
   ExternalIdMapping,
 } from '@openlinker/core/identifier-mapping';
@@ -80,6 +81,7 @@ describe('StaleOfferPauseService', () => {
   let shopMappings: { findStaleMappedProductIds: jest.Mock };
   let holds: { recordActive: jest.Mock; findActiveByListings: jest.Mock };
   let integrations: { getCapabilityAdapter: jest.Mock; getAdapter: jest.Mock };
+  let connections: { get: jest.Mock };
   let service: StaleOfferPauseService;
 
   /** Route getExternalIds by `entityType:internalId`, unmatched keys answer `[]`. */
@@ -150,6 +152,8 @@ describe('StaleOfferPauseService', () => {
       findActiveByListings: jest.fn().mockResolvedValue([]),
     };
 
+    connections = { get: jest.fn().mockResolvedValue({ config: {} }) };
+
     integrations = {
       getCapabilityAdapter: jest.fn().mockResolvedValue({}),
       getAdapter: jest.fn().mockRejectedValue(new Error('not configured in this test')),
@@ -163,7 +167,8 @@ describe('StaleOfferPauseService', () => {
       bundleDefinitions as never,
       shopMappings as unknown as ShopProductMappingRepositoryPort,
       holds as unknown as ListingSaleHoldRepositoryPort,
-      integrations as unknown as IIntegrationsService
+      integrations as unknown as IIntegrationsService,
+      connections as unknown as ConnectionPort
     );
   });
 
@@ -758,6 +763,91 @@ describe('StaleOfferPauseService', () => {
         expect.objectContaining({ connectionId: 'shop-1', externalId: 'P100' })
       );
       expect(result.shopProductsHidden).toBe(1);
+    });
+  });
+  describe('stock sending switch (#4775)', () => {
+    const stockOffFor = (connectionId: string): void => {
+      connections.get.mockImplementation((id: string) =>
+        Promise.resolve({ config: id === connectionId ? { sendStock: false } : {} })
+      );
+    };
+
+    it('should write no quantity 0 to an offer whose channel stock sending is off, and record why', async () => {
+      stockOffFor('conn-1');
+      mockMappings({
+        'Offer:ol_variant_a': [
+          mapping({ connectionId: 'conn-1', externalId: 'offer-1' }),
+          mapping({ connectionId: 'conn-2', externalId: 'offer-2' }),
+        ],
+      });
+
+      const result = await service.pauseOffersForVariants({
+        variantIds: ['ol_variant_a'],
+        correlationId: 'corr-1',
+      });
+
+      expect(jobQueue.enqueue).toHaveBeenCalledTimes(1);
+      expect(jobQueue.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId: 'conn-2' })
+      );
+      expect(holds.recordActive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId: 'conn-1',
+          externalId: 'offer-1',
+          method: 'none',
+          outcome: 'not_possible',
+          outcomeReason: 'stock_sync_off',
+        })
+      );
+      expect(result.offersPaused).toBe(1);
+      expect(result.offersSkipped).toBe(1);
+    });
+
+    it('should neither hide nor zero a shop product whose channel stock sending is off', async () => {
+      stockOffFor('shop-1');
+      const adapter = { setShopProductVisibility: jest.fn().mockResolvedValue(undefined) };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+      mockVariants([makeVariant({ id: 'ol_variant_a' }), makeVariant({ id: 'ol_variant_b' })]);
+      mockMappings({
+        'ShopProduct:ol_product_a': [shopMapping('shop-1', 'P100')],
+        'ShopProduct:ol_variant_a': [shopMapping('shop-1', 'V1')],
+        'ShopProduct:ol_variant_b': [shopMapping('shop-1', 'V2')],
+      });
+
+      const result = await service.pauseOffersForVariants({
+        variantIds: ['ol_variant_a', 'ol_variant_b'],
+        correlationId: 'corr-1',
+      });
+
+      expect(adapter.setShopProductVisibility).not.toHaveBeenCalled();
+      expect(jobQueue.enqueue).not.toHaveBeenCalled();
+      expect(holds.recordActive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId: 'shop-1',
+          externalId: 'P100',
+          method: 'none',
+          outcome: 'not_possible',
+          outcomeReason: 'stock_sync_off',
+        })
+      );
+      expect(result.shopListingsNotStopped).toBe(1);
+    });
+
+    it('should read each connection switch once per run', async () => {
+      mockMappings({
+        'Offer:ol_variant_a': [mapping({ connectionId: 'conn-1', externalId: 'offer-1' })],
+        'Offer:ol_variant_b': [mapping({ connectionId: 'conn-1', externalId: 'offer-2' })],
+      });
+      productsService.getVariant.mockImplementation((id: string) =>
+        Promise.resolve(makeVariant({ id }))
+      );
+
+      await service.pauseOffersForVariants({
+        variantIds: ['ol_variant_a', 'ol_variant_b'],
+        correlationId: 'corr-1',
+      });
+
+      expect(connections.get).toHaveBeenCalledTimes(1);
     });
   });
 });

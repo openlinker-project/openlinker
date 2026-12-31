@@ -29,10 +29,17 @@ import { SetupStepKeys, describeSetupStep } from '../lib/setup-steps';
 import { SetupChecklist, type SetupChecklistRow } from './setup-checklist';
 import { StepPanel } from './step-panel';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { interpolate } from '../../../shared/i18n';
 
 export interface StepTurnOnProps {
   readonly masterCount: number;
   readonly masterNames: string;
+  /**
+   * Product masters that take units off their own stock for the orders they
+   * pull (#4775, Base); `null` when none. Turning packing on beside one takes
+   * the same units off twice, so the step warns before the button.
+   */
+  readonly selfDecrementingMasterNames: string | null;
   readonly stockDetail: string;
   readonly stockComplete: boolean;
   readonly packerNames: string | null;
@@ -124,6 +131,15 @@ export function StepTurnOn(props: StepTurnOnProps): ReactElement {
       }
     >
       <SetupChecklist rows={rows} testId="setup-summary" />
+      {props.selfDecrementingMasterNames !== null ? (
+        <Alert
+          tone="warning"
+          title={interpolate(COPY.step4.selfDecrementingTitle, { names: props.selfDecrementingMasterNames })}
+          data-testid="alert-self-decrementing-master"
+        >
+          {COPY.step4.selfDecrementingBody}
+        </Alert>
+      ) : null}
       {props.otherSystemDecides ? (
         <Alert
           tone="error"

@@ -37,6 +37,7 @@ import {
   applyPricingRule,
   readPricingRule,
 } from '@openlinker/core/identifier-mapping';
+import { channelSendingOffIssues } from './channel-sending-off-issues';
 import {
   AVAILABILITY_SERVICE_TOKEN,
   type IAvailabilityService,
@@ -107,6 +108,11 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     }
 
     const connection = await this.connectionPort.get(input.connectionId);
+    // #4775 - a channel with stock or price sending off gets no new listing.
+    const sendingOff = channelSendingOffIssues(connection.config);
+    if (sendingOff.length > 0) {
+      throw new ProductPublishBuilderValidationException(sendingOff);
+    }
     const masterConnectionId = this.readMasterCatalogConnectionId(connection.config);
     if (!masterConnectionId) {
       throw new MasterCatalogConnectionNotConfiguredException(input.connectionId);

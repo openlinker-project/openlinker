@@ -339,6 +339,27 @@ describe('PriceChangeApplyService', () => {
     });
   });
 
+  describe('channel price and stock sending switches (#4775)', () => {
+    it('returns business_failure and writes nothing when the channel price sending is off', async () => {
+      connections.get.mockResolvedValue(buildConnection({ config: { sendPrices: false } }));
+
+      const result = await service.applyPriceChange(validInput);
+
+      expect(result.outcome).toBe('business_failure');
+      expect(marketplaceAdapter.updateOfferFields).not.toHaveBeenCalled();
+      expect(productPublishExecution.executePublish).not.toHaveBeenCalled();
+    });
+
+    it('still writes a marketplace price when only stock sending is off', async () => {
+      connections.get.mockResolvedValue(buildConnection({ config: { sendStock: false } }));
+
+      const result = await service.applyPriceChange(validInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(marketplaceAdapter.updateOfferFields).toHaveBeenCalled();
+    });
+  });
+
   describe('marketplace publish', () => {
     it('returns business_failure when no offer mapping exists for the variant', async () => {
       offerMappings.findForVariant.mockResolvedValue({ items: [], total: 0 });
@@ -621,6 +642,19 @@ describe('PriceChangeApplyService', () => {
       const result = await service.applyPriceChange(validInput);
 
       expect(result.outcome).toBe('business_failure');
+    });
+
+    it('refuses a full re-publish, which would send stock, when the shop stock sending is off (#4775)', async () => {
+      connections.get.mockResolvedValue(
+        buildConnection({ enabledCapabilities: ['ProductPublisher'], config: { sendStock: false } })
+      );
+      integrationsService.getCapabilityAdapter.mockResolvedValue({ publishProduct: jest.fn() });
+
+      const result = await service.applyPriceChange(validInput);
+
+      expect(result.outcome).toBe('business_failure');
+      expect(productPublishExecution.executePublish).not.toHaveBeenCalled();
+      expect(syncLock.acquire).not.toHaveBeenCalled();
     });
 
     describe('ADR-067/#2617 stock write-order guard (#3161 re-review, IMPORTANT)', () => {

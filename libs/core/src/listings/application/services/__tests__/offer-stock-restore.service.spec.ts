@@ -218,8 +218,10 @@ describe('OfferStockRestoreService', () => {
 
     await service.restoreStockForCancelledOrder(CONNECTION_ID, ORDER_ID);
 
+    // `forPublish` (#4775): a variant with no stock source reads null, never a written 0.
     expect(inventoryQuery.getAvailabilityByVariantIds).toHaveBeenCalledWith(
-      expect.arrayContaining([VARIANT_A, VARIANT_B])
+      expect.arrayContaining([VARIANT_A, VARIANT_B]),
+      { forPublish: true }
     );
     expect(inventorySync.updateOfferQuantities).toHaveBeenCalledWith(
       CONNECTION_ID,

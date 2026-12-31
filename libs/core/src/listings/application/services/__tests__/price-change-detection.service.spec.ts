@@ -157,6 +157,27 @@ describe('PriceChangeDetectionService', () => {
     expect(identifierMapping.getExternalIds).not.toHaveBeenCalled();
   });
 
+  it('opens no episode and enqueues nothing when the destination price sending is off (#4775)', async () => {
+    connections.get.mockResolvedValue(
+      buildConnection({
+        currency: 'PLN',
+        sendPrices: false,
+        priceSyncMode: { default: 'automatic' },
+      })
+    );
+
+    await service.onMasterPriceChanged({
+      productVariantId: VARIANT_ID,
+      sourceConnectionId: SRC_ID,
+      sourceOldAmount: 350,
+      sourceNewAmount: 327,
+      sourceCurrency: 'PLN',
+    });
+
+    expect(episodes.upsertOpen).not.toHaveBeenCalled();
+    expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+  });
+
   it('opens an episode for a manual-mode destination on a real price change', async () => {
     // Matching currency so `blockReason` stays `null` — the destination
     // currency being unknown (destination-currency-unknown) is covered by

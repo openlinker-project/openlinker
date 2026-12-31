@@ -29,8 +29,10 @@ import {
   IAvailabilityService,
   AVAILABILITY_SERVICE_TOKEN,
   BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN,
+  STOCK_SOURCE_SERVICE_TOKEN,
   type BundleStockWriteBackOutcome,
   type IBundleStockWriteBackService,
+  IStockSourceService,
 } from '@openlinker/core/inventory';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import {
@@ -97,7 +99,9 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
     @Inject(LISTING_SALE_STATUS_SERVICE_TOKEN)
     private readonly listingSaleStatus: IListingSaleStatusService,
     @Inject(BUNDLE_STOCK_WRITE_BACK_SERVICE_TOKEN)
-    private readonly bundleStockWriteBack: IBundleStockWriteBackService
+    private readonly bundleStockWriteBack: IBundleStockWriteBackService,
+    @Inject(STOCK_SOURCE_SERVICE_TOKEN)
+    private readonly stockSource: IStockSourceService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -128,6 +132,9 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       // This handler also fans out to MANY connections from one read, so there
       // is no single channel whose cushion it could defensibly borrow.
       let promisableQuantity: number;
+      // #4775 - set when the variant has no stock source at all: its zero is
+      // not a known zero, so no channel gets it.
+      let noStockSource = false;
       if (payload.variantId) {
         const [availability] = await this.availabilityService.getPromisableQuantities({
           variantIds: [payload.variantId],
@@ -167,10 +174,25 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
         // and #1844's master-is-authoritative-including-zero rule require. It
         // is still worth a line: before #2324 this handler returned early and
         // published nothing at all in that state.
+        //
+        // #4775: unless nothing reports stock for the variant at all - no
+        // position, live or stale, and no active InventoryMaster claims its
+        // product. That zero was never reported, and writing it would take a
+        // live offer off sale, so nothing is written.
         if (availability.observedAt === null) {
-          this.logger.warn(
-            `inventory_propagation_no_observed_positions product=${payload.productId} variant=${payload.variantId} — publishing a known zero`
-          );
+          const withoutSource = await this.stockSource.findVariantsWithoutStockSource([
+            payload.variantId,
+          ]);
+          noStockSource = withoutSource.has(payload.variantId);
+          if (noStockSource) {
+            this.logger.warn(
+              `inventory_propagation_skipped_no_stock_source product=${payload.productId} variant=${payload.variantId} — no position and no stock master; nothing written`
+            );
+          } else {
+            this.logger.warn(
+              `inventory_propagation_no_observed_positions product=${payload.productId} variant=${payload.variantId} — publishing a known zero`
+            );
+          }
         }
       } else {
         // Legacy product-level tail: a payload with no variantId has no variant
@@ -213,7 +235,8 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       // Step 3: Find all marketplace offers mapped to this internal product
       // (Offer mappings are stored in identifier_mappings as entityType='Offer')
       const mappingTargetId = payload.variantId || payload.productId;
-      const offerMappings = variantIsStale
+      const offerMappings =
+        variantIsStale || noStockSource
         ? []
         : await this.withoutHeld(
             'Offer',
@@ -277,7 +300,7 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       // and a listing OpenLinker took off sale (#3962) stays off sale until an
       // operator puts it back - even once the product reappears.
       const shopMappings =
-        payload.variantId && !variantIsStale
+        payload.variantId && !variantIsStale && !noStockSource
           ? await this.withoutHeld(
               'ShopProduct',
               await this.identifierMapping.getExternalIds(
@@ -352,7 +375,7 @@ export class InventoryPropagateToMarketplacesHandler implements SyncJobHandler {
       // The service never throws; a `contended` / `failed` outcome retries this
       // job below, after the rest of the fan-out has run.
       let bundleWriteBack: BundleStockWriteBackOutcome | undefined;
-      if (payload.variantId && !variantIsStale) {
+      if (payload.variantId && !variantIsStale && !noStockSource) {
         bundleWriteBack = await this.bundleStockWriteBack.writeBack({
           productId: payload.productId,
           variantId: payload.variantId,

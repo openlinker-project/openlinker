@@ -1751,6 +1751,41 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('channel write switches validation (#4775)', () => {
+      it('should accept true, false and a cleared null on create', async () => {
+        connectionPort.create.mockResolvedValue(mockConnection);
+
+        for (const value of [true, false, null]) {
+          await expect(
+            service.create({ ...payload, config: { ...payload.config, sendStock: value, sendPrices: value } })
+          ).resolves.toEqual(mockConnection);
+        }
+      });
+
+      it('should name the field and the rule when a switch is not a boolean', async () => {
+        const error = await service
+          .create({ ...payload, config: { ...payload.config, sendStock: 'false' } })
+          .catch((caught: unknown) => caught);
+
+        expect((error as BadRequestException).getResponse()).toEqual({
+          statusCode: 400,
+          code: 'CONNECTION_CONFIG_INVALID',
+          message: 'config.sendStock must be true or false',
+          params: { field: 'config.sendStock', rule: 'boolean' },
+        });
+        expect(connectionPort.create).not.toHaveBeenCalled();
+      });
+
+      it('should refuse a non-boolean switch merged through configPatch on update', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', { configPatch: { sendPrices: 0 } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
     describe('catalogue mode validation (#4280)', () => {
       it('should accept none, linked and a cleared null on create', async () => {
         connectionPort.create.mockResolvedValue(mockConnection);

@@ -35,7 +35,7 @@ import { useIsAdmin, useWriteAccess } from '../../../shared/auth/use-permission'
 import { formatRelativeTime } from '../../../shared/format/format-relative-time';
 import { Button, ErrorState, LoadingState, PageLayout, SetupStepper } from '@openlinker/ui';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
-import type { Connection } from '../../connections';
+import { isSelfDecrementingMaster, type Connection } from '../../connections';
 import { useWhoDecidesStatusQuery } from '../../fulfillment-authority';
 import type { InventoryLocation } from '../../inventory';
 import { useDemoMode } from '../../system';
@@ -502,6 +502,10 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
         <StepTurnOn
           masterCount={masters.length}
           masterNames={masterNames}
+          selfDecrementingMasterNames={
+            props.connections.filter(isSelfDecrementingMaster).map((c) => c.name).join(COPY.and) ||
+            null
+          }
           stockDetail={stockDetail}
           stockComplete={progress.complete}
           packerNames={packerNames}

@@ -505,3 +505,12 @@
  * sparkline; the value below is large and tabular.
  */
 
+
+/* ── Channel writes (#4775): send stock / send prices switches under the roles. */
+.channel-writes {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.channel-writes__title { margin: 0 0 var(--space-2); font-weight: 600; font-size: 0.875rem; }
+.channel-writes-off { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); }
