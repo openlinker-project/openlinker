@@ -21,6 +21,7 @@ import { useGiftDocumentsGuide } from '../../features/gift-documents';
 import { useSalesDocumentsGuide } from '../../features/sales-documents';
 import { BundleGuide } from '../../features/bundles/components/bundle-guide';
 import { StockMovementGuideDrawer } from '../../features/inventory/components/stock-movement-guide-drawer';
+import { useSalesSpacesGuide } from '../../features/sales-spaces/hooks/use-sales-spaces-guide';
 import { arrangeHelpEntries, type HelpEntryMeta } from './help-guides';
 
 interface HelpEntry extends HelpEntryMeta {
@@ -84,6 +85,7 @@ export function HelpPage(): ReactElement {
   const report = useGiftReportGuide();
   const giftDocs = useGiftDocumentsGuide();
   const sales = useSalesDocumentsGuide();
+  const spaces = useSalesSpacesGuide();
 
   const giftWrap =
     (variant: GiftsGuideVariant) =>
@@ -102,6 +104,7 @@ export function HelpPage(): ReactElement {
     );
 
   const raw: Omit<HelpEntry, 'searchText'>[] = [
+    { id: 'sales-spaces', area: 'connections', title: spaces.title, lede: spaces.lede, page: { label: pages.connections, to: '/connections' }, for: ['/connections'], wrap: pageGuide(spaces) },
     { id: 'gifts-list', area: 'orders', title: gifts.list.title, lede: gifts.list.intro, page: { label: pages.orders, to: '/orders' }, for: ['/orders'], wrap: giftWrap('list') },
     { id: 'gifts-detail', area: 'orders', title: gifts.detail.title, lede: gifts.detail.intro, page: { label: pages.orders, to: '/orders' }, for: ['/orders/'], wrap: giftWrap('detail') },
     { id: 'gifts-bench', area: 'orders', title: gifts.bench.title, lede: gifts.bench.intro, page: { label: pages.packBench, to: '/bench' }, for: ['/bench'], wrap: giftWrap('bench') },

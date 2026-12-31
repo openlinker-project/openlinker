@@ -147,7 +147,7 @@ export const JOB_TYPE_VALUES = [
   'inventory.reservations.consume', // Internal job — closes reservations once an order shipped (#2347).
   'inventory.reservations.shortfall', // Internal job — names orders a stock drop puts at risk (#2349).
   'orders.holds.reconcile', // Internal job — repairs the active-hold cache (#2340).
-  'orders.awaitingShop.resume', // Internal job - orders that waited for their account's shop or firm (#4671).
+  'orders.awaitingShop.resume', // Internal job - orders that waited for their account's shop or sales space (#4671).
   'orders.taxRate.backfill', // Internal job — tax-rate backfill for older order lines (#2440).
   'orders.export', // Orders CSV/XLSX export run (#3534) — the export dialog links here.
   'analytics.currency.recalculate', // Internal job — Data Coverage currency restatement (#2468).

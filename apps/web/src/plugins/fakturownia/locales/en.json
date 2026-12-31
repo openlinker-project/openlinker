@@ -1,0 +1,151 @@
+{
+  "bankAccount": {
+    "checkFailed": "Couldn't read bank accounts from Fakturownia. Transfer invoices keep using the account saved before.",
+    "checking": "Reading bank accounts from Fakturownia…",
+    "description": "Printed on invoices paid by transfer. Without a choice, Fakturownia prints every account your company shows on invoices.",
+    "gone": "This account is no longer in Fakturownia, but it is still printed on transfer invoices. Pick another one.",
+    "label": "Bank account for transfer invoices",
+    "none": "There is no bank account in Fakturownia yet. Add one there to print it on transfer invoices.",
+    "option": "{bank} - {number}",
+    "unset": "Not chosen"
+  },
+  "correction": {
+    "cancel": "Cancel",
+    "correcting": "Correcting <strong>{reference}</strong>",
+    "failed": "Correction not issued",
+    "issued": "Correction issued",
+    "issuedBody": "The correction is in Fakturownia. Its KSeF status will appear on the document.",
+    "linesRequired": "Change the quantity or price of at least one line.",
+    "linesUnavailable": "OpenLinker could not load the lines of this invoice, so it cannot be corrected here. Reload the page, or correct it in Fakturownia.",
+    "loadingLines": "Loading invoice lines…",
+    "providerTag": "Issued in Fakturownia",
+    "submit": "Issue correction",
+    "submitting": "Issuing…",
+    "title": "Issue a correction"
+  },
+  "credentials": {
+    "cancel": "Cancel",
+    "description": "Stored securely on the server and never shown again.",
+    "envBacked": "Environment variable (not editable here)",
+    "label": "API token",
+    "placeholder": "New API token",
+    "rotate": "Change API token",
+    "rotating": "Saving…",
+    "save": "Save new token",
+    "toast": {
+      "description": "The new Fakturownia token is now in use.",
+      "title": "API token changed"
+    }
+  },
+  "errors": {
+    "apiTokenRequired": "Enter the API token.",
+    "exemptionKindRequired": "Choose what the legal basis cites.",
+    "exemptionTextRequired": "Enter the legal basis.",
+    "exemptionTextTooLong": "The legal basis can have at most 256 characters.",
+    "nameRequired": "Enter a connection name.",
+    "subdomain": "Enter only the account name, for example my-company from https://my-company.fakturownia.pl."
+  },
+  "fields": {
+    "exemptionKind": {
+      "description": "Needed on invoices with VAT-exempt (zw) lines. Without it such an invoice is not issued.",
+      "label": "Legal basis for VAT exemption",
+      "options": {
+        "directive": "EU VAT directive",
+        "other": "Other legal basis",
+        "statute": "Polish VAT act"
+      }
+    },
+    "exemptionText": {
+      "description": "The provision you rely on, for example art. 113 ust. 1 i 9 ustawy o VAT. Fakturownia prints it on the invoice.",
+      "label": "Legal basis text"
+    },
+    "notSet": "Not set",
+    "npTaxKind": {
+      "description": "Needed on invoices with lines outside Polish VAT (np). Without it such an invoice is not issued.",
+      "label": "Reason for the np rate",
+      "options": {
+        "export_service": "Goods or services supplied outside Poland",
+        "export_service_eu": "Services under art. 100 ust. 1 pkt 4 (EU, reverse charge)"
+      }
+    },
+    "paymentMethod": {
+      "description": "Used when the order does not say how the buyer pays.",
+      "label": "Default payment method",
+      "options": {
+        "card": "Card",
+        "cash": "Cash",
+        "transfer": "Bank transfer"
+      }
+    },
+    "subdomain": {
+      "description": "The first part of your Fakturownia address. You can paste the whole address.",
+      "label": "Account name in Fakturownia",
+      "placeholder": "my-company"
+    }
+  },
+  "invoiceDetail": {
+    "fixInApp": "Open the document in Fakturownia, fix it and send it to KSeF again. OpenLinker does not resend it.",
+    "notSent": "Fakturownia did not send this document to KSeF. Check in Fakturownia that your company is connected to KSeF.",
+    "notSentBadge": "Not sent to KSeF",
+    "numberPending": "KSeF number pending",
+    "pdf": "Download PDF",
+    "pdfFailed": "PDF not downloaded",
+    "pdfFailedBody": "Fakturownia did not return the file. Try again in a moment.",
+    "rejected": "KSeF did not accept this document.",
+    "title": "KSeF (via Fakturownia)",
+    "upo": "Download UPO",
+    "upoNotReady": "UPO not available yet",
+    "upoNotReadyBody": "Fakturownia did not return the UPO. It can appear up to an hour after KSeF accepts the document.",
+    "waiting": "Fakturownia is sending this document to KSeF. The KSeF number will appear here."
+  },
+  "plugin": {
+    "documentRouteNote": "Invoice in Fakturownia, Fakturownia sends it to KSeF",
+    "setupCard": {
+      "badge": "API token",
+      "description": "Polish online invoicing that sends documents to KSeF"
+    }
+  },
+  "setupForm": {
+    "apiToken": {
+      "description": "In Fakturownia: Settings, Account settings, Integration, API authorisation code.",
+      "label": "API token"
+    },
+    "back": "Connections",
+    "bankAccountFailed": "Bank account not saved",
+    "beforeYouStart": {
+      "body": "You need your Fakturownia <strong>account name</strong> and an <strong>API token</strong>. For invoices to reach KSeF, connect your company to KSeF in Fakturownia first.",
+      "title": "Before you start"
+    },
+    "connect": "Connect Fakturownia",
+    "connecting": "Connecting…",
+    "createError": "Connection not created",
+    "created": {
+      "description": "Fakturownia connection \"{name}\" was created.",
+      "title": "Connection created"
+    },
+    "done": "Go to connection",
+    "name": {
+      "description": "How this account is called in OpenLinker.",
+      "label": "Connection name",
+      "placeholder": "My Fakturownia"
+    },
+    "test": {
+      "failed": "Connection test failed",
+      "fixHint": "Correct the account name or the token on the connection page.",
+      "ksefNote": "OpenLinker cannot check whether Fakturownia is connected to KSeF. You will see it on the first invoice.",
+      "passed": "Connection works",
+      "run": "Test again",
+      "running": "Testing…",
+      "unable": "Connection could not be tested"
+    }
+  },
+  "setupPage": {
+    "chips": {
+      "apiToken": "API token",
+      "guided": "Guided setup"
+    },
+    "description": "OpenLinker issues invoices and corrections in your Fakturownia account. Fakturownia sends them to KSeF.",
+    "eyebrow": "Integrations",
+    "title": "Connect Fakturownia"
+  }
+}

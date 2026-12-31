@@ -23,6 +23,8 @@ export interface UserSummary {
    * by an admin — see `PATCH /users/:id/pack-station-label`.
    */
   packStationLabel: string | null;
+  /** The sales spaces a packer may pack for (#4667); `null` is all of them. */
+  packSalesSpaceIds: string[] | null;
 }
 
 export interface UserListResponse {
@@ -56,6 +58,8 @@ export interface PackerSummary {
   online: boolean;
   /** Operator-typed free text, e.g. "Bench 3 / Zebra ZD420". `null` = unset. */
   stationLabel: string | null;
+  /** The sales spaces this packer may pack for (#4667); `null` is all of them. */
+  packSalesSpaceIds?: string[] | null;
 }
 
 export interface PackerListResponse {

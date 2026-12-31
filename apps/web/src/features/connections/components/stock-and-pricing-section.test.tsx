@@ -22,6 +22,8 @@ interface HarnessProps {
   initialPricingRule?: { type?: string; percent?: string; rounding?: string };
   initialStockLocationOverride?: string;
   pricingRuleManagedElsewhere?: { href: string };
+  initialChannelCurrency?: string;
+  syncChannelCurrencyToJson?: () => void;
 }
 
 function Harness({
@@ -37,12 +39,15 @@ function Harness({
   initialPricingRule,
   initialStockLocationOverride,
   pricingRuleManagedElsewhere,
+  initialChannelCurrency,
+  syncChannelCurrencyToJson,
 }: HarnessProps): ReactElement {
   const form = useForm<any>({
     defaultValues: {
       stockPolicy: initialStockPolicy ?? { safetyBuffer: '', zeroThreshold: '' },
       pricingRule: initialPricingRule ?? { type: '', percent: '', rounding: '' },
       stockLocationOverride: initialStockLocationOverride ?? '',
+      channelCurrency: initialChannelCurrency ?? '',
     },
   });
   return (
@@ -54,6 +59,7 @@ function Harness({
       syncStockLocationOverrideToJson={syncStockLocationOverrideToJson}
       stockLocationOverrideCapable={stockLocationOverrideCapable}
       pricingRuleManagedElsewhere={pricingRuleManagedElsewhere}
+      syncChannelCurrencyToJson={syncChannelCurrencyToJson}
     />
   );
 }
@@ -97,6 +103,31 @@ const ONE_ACTIVE_LOCATION: PaginatedInventoryLocations = {
 
 describe('StockAndPricingSection', () => {
   afterEach(cleanup);
+
+  describe('channel currency (#3152)', () => {
+    it('should be offered only to a channel that receives prices', () => {
+      renderWithProviders(<Harness />);
+      expect(screen.queryByLabelText('Channel currency')).not.toBeInTheDocument();
+    });
+
+    it('should start from automatic, write a choice, and take the focus from its link', () => {
+      const sync = vi.fn();
+      renderWithProviders(<Harness syncChannelCurrencyToJson={sync} />, {
+        route: '/connections/c1/edit#channel-currency',
+      });
+      const field = screen.getByLabelText('Channel currency');
+      expect(field).toHaveValue('');
+      expect(field).toHaveFocus();
+      fireEvent.change(field, { target: { value: 'EUR' } });
+      expect(field).toHaveValue('EUR');
+      expect(sync).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep showing a stored currency outside the list', () => {
+      renderWithProviders(<Harness initialChannelCurrency="ISK" syncChannelCurrencyToJson={vi.fn()} />);
+      expect(screen.getByLabelText('Channel currency')).toHaveValue('ISK');
+    });
+  });
 
   it('hides both groups by default', () => {
     renderWithProviders(<Harness />);
@@ -189,7 +220,7 @@ describe('StockAndPricingSection', () => {
         screen.queryByLabelText('Publish a different price than your catalogue'),
       ).not.toBeInTheDocument();
       expect(screen.queryByLabelText('How to set the price')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Manage pricing & sync' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'price rules' })).toHaveAttribute(
         'href',
         '/connections/dest-1/pricing-sync',
       );

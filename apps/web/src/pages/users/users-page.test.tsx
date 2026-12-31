@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderWithProviders, createMockApiClient, findToastTitle } from '../../test/test-utils';
+import { createAuthenticatedSessionAdapter, renderWithProviders, createMockApiClient, findToastTitle } from '../../test/test-utils';
 import { UsersPage } from './users-page';
 import { ApiError } from '../../shared/api/api-error';
 import type { UserListFilters, UserListResponse, UserSummary } from '../../features/users/api/users.types';
@@ -15,6 +15,7 @@ function makeUser(overrides: Partial<UserSummary> = {}): UserSummary {
     status: 'active',
     createdAt: '2026-01-01T00:00:00.000Z',
     packStationLabel: null,
+    packSalesSpaceIds: null,
     ...overrides,
   };
 }
@@ -349,6 +350,57 @@ describe('UsersPage', () => {
       await userEvent.click(screen.getByRole('tab', { name: /pending/i }));
 
       expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument();
+    });
+  });
+
+  describe('the sales spaces a packer packs for (#4667)', () => {
+    const spaces = [
+      { id: 's1', name: null, color: '#3a6fd0' },
+      { id: 's2', name: 'Flowers', color: '#3f8f5b' },
+    ];
+    const mount = (salesSpaces: unknown[]) => {
+      const updatePackSalesSpaces = vi.fn().mockResolvedValue(undefined);
+      renderWithProviders(<UsersPage />, {
+        apiClient: createMockApiClient({
+          users: {
+            list: vi.fn().mockResolvedValue({
+              users: [makeUser({ id: 'p1', username: 'ola', role: 'packer' }), makeUser({ id: 'o1', username: 'jan', role: 'operator' })],
+              total: 2,
+            }),
+            updatePackSalesSpaces,
+          },
+          salesSpaces: { list: vi.fn().mockResolvedValue(salesSpaces) },
+        }),
+        sessionAdapter: createAuthenticatedSessionAdapter({
+          id: 'admin', username: 'admin', email: null, role: 'admin', permissions: ['users:write'],
+        }),
+      });
+      return updatePackSalesSpaces;
+    };
+
+    it('should save the ticked ones, and all of them as null', async () => {
+      const save = mount(spaces);
+      const user = userEvent.setup();
+      // Only a packer can be limited, so only one field.
+      const field = await screen.findByRole('button', { name: 'Sales spaces ola packs for: All' });
+      await user.click(field);
+      await user.click(screen.getByRole('checkbox', { name: /^All/ }));
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      await user.click(screen.getByRole('checkbox', { name: 'Flowers' }));
+      await user.click(screen.getByRole('checkbox', { name: 'My space' }));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save).toHaveBeenLastCalledWith('p1', ['s2', 's1']);
+
+      await user.click(field);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save).toHaveBeenLastCalledWith('p1', null);
+      expect(screen.queryByRole('button', { name: /^Sales spaces jan packs for/ })).not.toBeInTheDocument();
+    });
+
+    it('should not appear with one sales space', async () => {
+      mount(spaces.slice(0, 1));
+      await screen.findByText('ola');
+      expect(screen.queryByText('Packs for')).not.toBeInTheDocument();
     });
   });
 });

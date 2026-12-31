@@ -297,6 +297,26 @@ export class ProductRepository implements ProductRepositoryPort {
       qb.andWhere('product.id = :productId', { productId: filters.productId });
     }
 
+    if (filters.salesSpaceId) {
+      // A read by table name (ADR-036): the shops of the sales space, and those shared with it.
+      qb.andWhere(
+        `EXISTS (
+          SELECT 1 FROM identifier_mappings imf
+          JOIN "connections" cf ON cf."id" = imf."connectionId"
+          WHERE imf."entityType" = :salesSpaceProductEntityType
+            AND imf."internalId" = product.id
+            AND (
+              cf."salesSpaceId" = :salesSpaceId
+              OR EXISTS (
+                SELECT 1 FROM "connection_sales_space_shares" cs
+                WHERE cs."connectionId" = cf."id" AND cs."salesSpaceId" = :salesSpaceId
+              )
+            )
+        )`,
+        { salesSpaceProductEntityType: CORE_ENTITY_TYPE.Product, salesSpaceId: filters.salesSpaceId }
+      );
+    }
+
     if (filters.sourceConnectionId) {
       // Product originates from (has a Product mapping on) this connection.
       qb.andWhere(

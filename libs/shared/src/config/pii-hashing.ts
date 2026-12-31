@@ -148,3 +148,11 @@ export function hashAddress(address: NormalizedAddress): string {
 
   return hash.digest('hex');
 }
+
+/**
+ * Hash any other already-normalised personal value (a phone number, a tax id)
+ * with SHA-256 and the organization-level salt.
+ */
+export function hashPiiValue(value: string): string {
+  return createHash('sha256').update(value).update(getPiiConfig().hashSalt).digest('hex');
+}

@@ -162,3 +162,5 @@ export { HoldReasonValues, holdReasonLabel } from './lib/order-hold.types';
 export { useOrderTagsCopy } from './hooks/use-order-tags-copy';
 export { ORDER_TAG_LIMIT, ORDER_TAG_NAME_MAX_LENGTH, orderTagColorLabel } from './lib/order-tags';
 export type { OrderTagsCopy } from './lib/order-tags.types';
+
+export { OrderConnectionChip } from './components/order-connection-chip';

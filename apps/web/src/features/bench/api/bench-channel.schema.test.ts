@@ -4,7 +4,7 @@ import { benchChannelSchema } from './bench-parcel.schema';
 
 describe('benchChannelSchema (#4367)', () => {
   it('should keep a channel the API sent', () => {
-    const channel = { connectionId: 'c1', name: 'Sklep główny', platformType: 'prestashop' };
+    const channel = { connectionId: 'c1', name: 'Sklep główny', platformType: 'prestashop', salesSpace: null };
 
     expect(benchChannelSchema.parse(channel)).toEqual(channel);
   });

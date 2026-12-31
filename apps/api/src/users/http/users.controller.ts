@@ -54,6 +54,8 @@ import { CreateUserResponseDto } from '../dto/create-user-response.dto';
 import { ListUsersQueryDto } from '../dto/list-users-query.dto';
 import { PackerListResponseDto } from '../dto/packer-list-response.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
+import { UpdatePackSalesSpacesDto } from '../dto/update-pack-sales-spaces.dto';
+import { PackerSalesSpacesService } from '../packer-sales-spaces.service';
 import { UpdatePackStationLabelDto } from '../dto/update-pack-station-label.dto';
 import { UserListResponseDto } from '../dto/user-list-response.dto';
 import { IUserManagementService, USER_MANAGEMENT_SERVICE_TOKEN } from '../user-management.service.interface';
@@ -64,7 +66,8 @@ import { IUserManagementService, USER_MANAGEMENT_SERVICE_TOKEN } from '../user-m
 export class UsersController {
   constructor(
     @Inject(USER_MANAGEMENT_SERVICE_TOKEN)
-    private readonly userManagement: IUserManagementService
+    private readonly userManagement: IUserManagementService,
+    private readonly packerSalesSpaces: PackerSalesSpacesService
   ) {}
 
   @Get()
@@ -276,6 +279,31 @@ export class UsersController {
     // rather than furniture.
     try {
       await this.userManagement.setPackStationLabel(id, dto.packStationLabel);
+    } catch (error) {
+      if (error instanceof UserNotFoundException) {
+        throw userNotFound(id, error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id/pack-sales-spaces')
+  @Roles('admin')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Choose the sales spaces a packer may pack for (admin only)',
+    description:
+      'Applied only while the user is a packer. Parcels of the other sales spaces that were ' +
+      'assigned to them and not started go back to the free ones; a started one can be finished.',
+  })
+  @ApiResponse({ status: 204, description: 'Sales spaces updated' })
+  @ApiResponse({ status: 404, description: 'User or sales space not found' })
+  async updatePackSalesSpaces(
+    @Param('id') id: string,
+    @Body() dto: UpdatePackSalesSpacesDto
+  ): Promise<void> {
+    try {
+      await this.packerSalesSpaces.set(id, dto.salesSpaceIds);
     } catch (error) {
       if (error instanceof UserNotFoundException) {
         throw userNotFound(id, error.message);

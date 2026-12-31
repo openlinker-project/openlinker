@@ -874,6 +874,168 @@ describe('AppShell', () => {
     });
   });
 
+  describe('folding sidebar, groups and pinned submenus (#4725)', () => {
+    const stored = (key: string): string[] =>
+      JSON.parse(window.localStorage.getItem(key) ?? '[]') as string[];
+    const primaryNav = (): HTMLElement => screen.getByRole('navigation', { name: 'Primary' });
+    const foldButton = (): HTMLElement => screen.getByRole('button', { name: 'Side menu' });
+    const fold = (): void => {
+      fireEvent.click(foldButton());
+    };
+    const iconOf = (id: string): HTMLElement => {
+      const control = primaryNav().querySelector<HTMLElement>(
+        `[data-rail-item="${id}"] .shell-nav__link`
+      );
+      if (!control) throw new Error(`no strip icon for ${id}`);
+      return control;
+    };
+
+    it('should fold to the icon strip and stay folded across a reload', async () => {
+      const { container } = renderShell({ pathname: '/connections' });
+      expect(container.querySelector('.shell')).toHaveAttribute('data-sidebar', 'wide');
+      fold();
+      expect(container.querySelector('.shell')).toHaveAttribute('data-sidebar', 'strip');
+      expect(foldButton()).toHaveAttribute('aria-expanded', 'false');
+
+      cleanup();
+      renderShell({ pathname: '/connections' });
+      expect(foldButton()).toHaveAttribute('aria-expanded', 'false');
+      fold();
+      expect(foldButton()).toHaveAttribute('aria-expanded', 'true');
+      expect(window.localStorage.getItem('ol.nav.collapsed.v1')).toBe('false');
+    });
+
+    it('should keep the fold button, its name and its focus, and describe the next step', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByText('Failed orders');
+      const button = foldButton();
+      act(() => button.focus());
+      await waitFor(() => expect(button).toHaveAccessibleDescription('Collapse menu'));
+      await user.keyboard('{Enter}');
+      expect(foldButton()).toBe(button);
+      expect(button).toHaveFocus();
+    });
+
+    it('should say on the strip icon that its menu is open', async () => {
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByText('Failed orders');
+      fold();
+      // Diagnostics has no page of its own, so its icon is a button.
+      const icon = iconOf('diagnostics');
+      expect(icon).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(icon);
+      const menu = await screen.findByRole('menu');
+      expect(icon).toHaveAttribute('aria-expanded', 'true');
+      expect(icon).toHaveAttribute('aria-controls', menu.id);
+    });
+
+    it('should open a submenu on the first tap, also when the click does not say it was a touch', async () => {
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByRole('button', { name: 'Expand: Products' });
+      fold();
+      const icon = iconOf('products');
+      fireEvent.pointerDown(icon, { pointerType: 'touch' });
+      expect(fireEvent(icon, new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(
+        false
+      );
+      expect(await screen.findByRole('menu')).toBeInTheDocument();
+      expect(icon).not.toHaveAttribute('aria-current');
+    });
+
+    it('should open a submenu beside its icon from the keyboard and pin a page there', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByRole('button', { name: 'Expand: Products' });
+      fold();
+      act(() => iconOf('products').focus());
+      await user.keyboard('{ArrowRight}');
+
+      const menu = await screen.findByRole('menu');
+      const pages = within(menu).getAllByRole('menuitem');
+      expect(pages[0]).toHaveAttribute('href', '/products');
+      expect(pages.length).toBeGreaterThan(1);
+
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Pin: Products' }));
+      expect(stored('ol.nav.pins.v1')).toContain('menu:products');
+      expect(
+        within(menu).getByRole('menuitemcheckbox', { name: 'Unpin: Products' })
+      ).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('should list the pins behind the star while folded', async () => {
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByText('Failed orders');
+      fold();
+      fireEvent.click(iconOf('pins'));
+      const menu = await screen.findByRole('menu');
+      expect(within(menu).getByRole('menuitem', { name: /Failed orders/ })).toHaveAttribute(
+        'href',
+        '/orders/failed'
+      );
+    });
+
+    it('should show the organisation, the user and sign out behind the account icon', async () => {
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByText('Failed orders');
+      fold();
+      const account = document.querySelector<HTMLElement>('[data-rail-item="account"] button');
+      expect(account).not.toBeNull();
+      if (account) fireEvent.click(account);
+      const menu = await screen.findByRole('menu');
+      expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
+      expect(menu.querySelector('.shell-user-chip__menu-email')).not.toBeEmptyDOMElement();
+    });
+
+    it('should pin a whole submenu, and never the top block', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      await user.click(await within(primaryNav()).findByRole('button', { name: 'Pin: Products' }));
+      expect(stored('ol.nav.pins.v1')).toContain('menu:products');
+      // Its copy among the pins opens on its own.
+      expect(
+        within(primaryNav()).getAllByRole('button', { name: 'Expand: Products' })
+      ).toHaveLength(2);
+
+      for (const name of ['Start', 'Analytics']) {
+        expect(within(primaryNav()).queryByRole('button', { name: `Pin: ${name}` })).toBeNull();
+      }
+    });
+
+    it('should start with every group open and remember a closed one', async () => {
+      const user = userEvent.setup();
+      renderShell({ pathname: '/connections' });
+      const catalog = await within(primaryNav()).findByRole('button', { name: 'Catalog' });
+      for (const name of ['Pinned', 'Sales', 'Catalog', 'Warehouse & shipping', 'Administration']) {
+        expect(within(primaryNav()).getByRole('button', { name })).toHaveAttribute(
+          'aria-expanded',
+          'true'
+        );
+      }
+      await user.click(catalog);
+      expect(catalog).toHaveAttribute('aria-expanded', 'false');
+      expect(document.getElementById(catalog.getAttribute('aria-controls') ?? '')).toHaveAttribute(
+        'inert'
+      );
+
+      cleanup();
+      renderShell({ pathname: '/connections' });
+      expect(
+        await within(primaryNav()).findByRole('button', { name: 'Catalog' })
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('should leave the phone drawer with plain headings and no star on a submenu', async () => {
+      renderShell({ pathname: '/connections' });
+      await within(primaryNav()).findByRole('button', { name: 'Catalog' });
+      fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+      const drawer = within(getDrawer());
+      expect(drawer.getByText('Catalog')).toBeInTheDocument();
+      expect(drawer.queryByRole('button', { name: 'Catalog' })).toBeNull();
+      expect(drawer.queryByRole('button', { name: 'Pin: Products' })).toBeNull();
+    });
+  });
+
   describe('open-source link demo events (#1790)', () => {
     it('renders the "View on GitHub" link in demo mode and fires demo_opensource_link_clicked on click', async () => {
       const demoApiClient = createMockApiClient({
@@ -888,6 +1050,28 @@ describe('AppShell', () => {
 
       await user.click(links[0]);
 
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_opensource_link_clicked', {
+        location: 'sidebar_footer',
+      });
+    });
+
+    it('keeps the link in the account menu while the sidebar is folded', async () => {
+      captureDemoEvent.mockClear();
+      renderShell({
+        pathname: '/',
+        apiClient: createMockApiClient({
+          system: { getConfig: vi.fn().mockResolvedValue({ demoMode: true }) },
+        }),
+      });
+      await screen.findAllByRole('link', { name: /View on GitHub/ });
+      fireEvent.click(screen.getByRole('button', { name: 'Side menu' }));
+      const account = document.querySelector<HTMLElement>('[data-rail-item="account"] button');
+      if (!account) throw new Error('no account icon');
+      fireEvent.click(account);
+
+      const link = await screen.findByRole('menuitem', { name: /View on GitHub/ });
+      expect(link).toHaveAttribute('href', 'https://github.com/openlinker-project/openlinker');
+      fireEvent.click(link);
       expect(captureDemoEvent).toHaveBeenCalledWith('demo_opensource_link_clicked', {
         location: 'sidebar_footer',
       });

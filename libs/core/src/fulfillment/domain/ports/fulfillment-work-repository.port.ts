@@ -673,6 +673,13 @@ export interface FulfillmentWorkRepositoryPort {
   claimAssignment(workId: string, userId: string): Promise<boolean>;
 
   /**
+   * Hand back the parcels assigned to this user that nobody has started
+   * scanning, except those of orders from `keepSources` (#4667). Written when a
+   * packer loses access to a sales space. Returns how many were handed back.
+   */
+  releaseUnstarted(userId: string, keepSources: readonly string[]): Promise<number>;
+
+  /**
    * Set whether a packer other than `assignedToUserId` may still claim this
    * parcel (ADR-074). `true` is unguarded beyond the row existing — it is
    * both the column default and the state `clearAssignment` restores, so

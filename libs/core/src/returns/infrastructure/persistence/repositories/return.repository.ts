@@ -1235,6 +1235,13 @@ export class ReturnRepository implements ReturnRepositoryPort {
       });
     }
 
+    if (filter.salesSpaceId !== undefined) {
+      query.andWhere(
+        'r."sourceConnectionId" IN (SELECT c."id" FROM "connections" c WHERE c."salesSpaceId" = :salesSpaceId)',
+        { salesSpaceId: filter.salesSpaceId }
+      );
+    }
+
     if (filter.bucket === 'orphan') {
       query.andWhere(ReturnRepository.ORPHAN_PREDICATE);
     } else if (filter.bucket === 'attributed') {

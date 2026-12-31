@@ -56,6 +56,11 @@ export function formatLongDate(iso: string, locale?: SupportedLocale): string {
  * and spells it out otherwise. For cards where the year is noise for a recent event; the
  * year comes back the moment the date could be mistaken for another one.
  */
+/** Day and short month with no year ("24 Dec", "24 gru"). */
+export function formatShortDay(iso: string, locale?: SupportedLocale): string {
+  return formatWith(iso, { day: 'numeric', month: 'short' }, locale);
+}
+
 /** Day and month only, e.g. `16.12` in Polish: for dates inside an open case. */
 export function formatDayMonth(iso: string, locale?: SupportedLocale): string {
   return formatWith(iso, { day: '2-digit', month: '2-digit' }, locale);

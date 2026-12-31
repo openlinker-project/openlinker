@@ -84,7 +84,7 @@ export class OAuthConnectionService implements IOAuthConnectionService {
       initialConfig,
       orderSyncStart: input.orderSyncStart,
       enabledCapabilities: input.enabledCapabilities,
-      firmId: input.firmId,
+      salesSpaceId: input.salesSpaceId,
       setupItemId: input.setupItemId,
     };
     await this.redisClient.setEx(
@@ -379,7 +379,7 @@ export class OAuthConnectionService implements IOAuthConnectionService {
       ...(stateData.enabledCapabilities
         ? { enabledCapabilities: stateData.enabledCapabilities as CoreCapability[] }
         : {}),
-      ...(stateData.firmId ? { firmId: stateData.firmId } : {}),
+      ...(stateData.salesSpaceId ? { salesSpaceId: stateData.salesSpaceId } : {}),
       ...(stateData.setupItemId ? { setupItemId: stateData.setupItemId } : {}),
     });
 

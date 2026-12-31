@@ -28,11 +28,49 @@
  * @module apps/api/src/orders/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
+import { BuyerBlocklistEntryTypeValues, type BuyerBlocklistEntryType } from '@openlinker/core/customers';
 import { HoldReasonValues, type HoldReason } from '@openlinker/core/order-lifecycle';
 import {
   ProvisioningResumeSkipReasonValues,
   type ProvisioningResumeSkipReason,
 } from '@openlinker/core/orders';
+
+/** One blocklist entry the held order matched, as it was when the hold was placed (#3597). */
+export class OrderHoldBlocklistHitDto {
+  @ApiProperty()
+  entryId!: string;
+
+  @ApiProperty({ enum: BuyerBlocklistEntryTypeValues })
+  type!: BuyerBlocklistEntryType;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Null once the entry is removed, when buyer data is not stored, or when the buyer data of ' +
+      'this order was erased; show `valueHash` instead.',
+  })
+  value!: string | null;
+
+  @ApiProperty()
+  valueHash!: string;
+
+  @ApiProperty({ nullable: true })
+  connectionId!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Read from the live entry, so null in the same cases as `value`, except that it does not ' +
+      'depend on whether buyer data is stored.',
+  })
+  reason!: string | null;
+
+  @ApiProperty()
+  addedByUsername!: string;
+
+  @ApiProperty({ description: 'ISO 8601.' })
+  addedAt!: string;
+}
 
 export class OrderHoldDto {
   @ApiProperty({ description: 'Plain uuid — a hold is not an `ol_*` internal id.' })
@@ -67,6 +105,15 @@ export class OrderHoldDto {
 
   @ApiProperty({ nullable: true, description: 'Operator free text. Never buyer data.' })
   releaseNote!: string | null;
+
+  @ApiProperty({
+    type: [OrderHoldBlocklistHitDto],
+    description: 
+      'The buyer blocklist entries the order matched (#3597). Usually on a `fraud-review` hold; ' +
+      'on a hold of another reason when that one was already open. Releasing a hold with hits ' +
+      'always needs a note. Empty for every other hold.',
+  })
+  blocklistHits!: OrderHoldBlocklistHitDto[];
 
   @ApiProperty()
   createdAt!: string;

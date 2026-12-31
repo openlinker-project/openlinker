@@ -18,6 +18,9 @@ export interface IBenchScanService {
    * anything else is `unknown`. Never a guess from the code's length or prefix: carriers
    * share lengths with order references, and a wrong "that is a tracking number" would
    * send the packer away from a real parcel.
+   *
+   * The one exception (#4667): for a packer given only some sales spaces, the number of
+   * an order they may not pack is `other-sales-space`, because their list leaves it out.
    */
-  classifyCode(code: string): Promise<BenchScanClassification>;
+  classifyCode(code: string, viewerId: string): Promise<BenchScanClassification>;
 }

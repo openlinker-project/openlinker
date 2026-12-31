@@ -16,9 +16,11 @@
  * @implements {IBenchScanService}
  */
 import { Inject, Injectable } from '@nestjs/common';
+import { ORDER_RECORD_SERVICE_TOKEN, type IOrderRecordService } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
 import { SHIPMENT_QUERY_SERVICE_TOKEN, type IShipmentQueryService } from '@openlinker/core/shipping';
 
+import { BenchAccessService } from './bench-access.service';
 import type { IBenchScanService } from '../interfaces/bench-scan.service.interface';
 import type { BenchScanClassification } from '../types/bench-scan.types';
 
@@ -33,12 +35,18 @@ const UNKNOWN: BenchScanClassification = { kind: 'unknown', productName: null };
 export class BenchScanService implements IBenchScanService {
   constructor(
     @Inject(SHIPMENT_QUERY_SERVICE_TOKEN) private readonly shipments: IShipmentQueryService,
-    @Inject(PRODUCTS_SERVICE_TOKEN) private readonly products: IProductsService
+    @Inject(PRODUCTS_SERVICE_TOKEN) private readonly products: IProductsService,
+    @Inject(ORDER_RECORD_SERVICE_TOKEN) private readonly orders: IOrderRecordService,
+    private readonly access: BenchAccessService
   ) {}
 
-  async classifyCode(code: string): Promise<BenchScanClassification> {
+  async classifyCode(code: string, viewerId: string): Promise<BenchScanClassification> {
     const trimmed = code.trim();
     if (trimmed === '' || trimmed.length > MAX_CODE_LENGTH) return UNKNOWN;
+
+    if (await this.isOrderOfOtherSalesSpace(trimmed, viewerId)) {
+      return { kind: 'other-sales-space', productName: null };
+    }
 
     const page = await this.shipments.list({ trackingNumber: trimmed }, { limit: 1, offset: 0 });
     if (page.items.length > 0) return { kind: 'waybill', productName: null };
@@ -56,5 +64,16 @@ export class BenchScanService implements IBenchScanService {
     if (variant === undefined) return UNKNOWN;
     const [product] = await this.products.getProductsByIds([variant.productId]);
     return { kind: 'product', productName: product?.name ?? null };
+  }
+
+  /** The number of an order whose sales space this packer was not given (#4667). */
+  private async isOrderOfOtherSalesSpace(code: string, viewerId: string): Promise<boolean> {
+    const { orderSource } = await this.access.filterFor(viewerId);
+    if (orderSource === undefined) return false;
+    const found = await this.orders.findByIds(await this.orders.findInternalIdsByOrderNumber(code));
+    return (
+      found.length > 0 &&
+      found.every((order) => !orderSource.connectionIds.includes(order.sourceConnectionId))
+    );
   }
 }

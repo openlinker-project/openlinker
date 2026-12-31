@@ -192,6 +192,11 @@ describe('head asset manifest', () => {
 
   describePublicAssets('og image', imagePaths);
   describePublicAssets('icon', icons.paths);
+  // `/src/main.tsx` is Vite's own entry, not a public file.
+  describePublicAssets(
+    'script',
+    [...html.matchAll(/<script src="(\/[^"]+)"/g)].map((match) => match[1])
+  );
 
   it.each(REQUIRED_ICON_REL_TOKENS)('declares a rel="%s" link', (token) => {
     expect(

@@ -72,6 +72,7 @@ import {
   FULFILLMENT_WORKLIST_MAX_LIMIT,
   FULFILLMENT_WORKLIST_SERVICE_TOKEN,
   type FulfillmentWorkView,
+  type FulfillmentWorkListFilter,
   type IFulfillmentWorklistService,
 } from '@openlinker/core/fulfillment';
 import { ORDER_RECORD_SERVICE_TOKEN, IOrderRecordService } from '@openlinker/core/orders';
@@ -87,6 +88,7 @@ import {
 } from '../bench-work-eligibility';
 import { readBuyerName, readOrderReference } from '../bench-order-facts';
 import { compareBenchWork } from '../bench-work-ordering';
+import { BenchAccessService } from './bench-access.service';
 import { BenchExecutorResolver } from './bench-executor.resolver';
 import {
   BENCH_PARCEL_SERVICE_TOKEN,
@@ -173,10 +175,15 @@ export class BenchWorkService implements IBenchWorkService {
     // #4367 - the channel chip, read once per page.
     private readonly channels: BenchChannelResolver,
     // A packer's hold is an ORDER hold; see the overlay's note.
-    private readonly orderHolds: BenchOrderHoldOverlay
+    private readonly orderHolds: BenchOrderHoldOverlay,
+    private readonly access: BenchAccessService
   ) {}
 
-  async listBenchWork(viewerId: string, supervises: boolean): Promise<BenchWorkListView> {
+  async listBenchWork(
+    viewerId: string,
+    supervises: boolean,
+    salesSpaceId?: string
+  ): Promise<BenchWorkListView> {
     const executors = await this.executors.listPackingExecutors();
 
     // Nothing is set up to send work here. Reported as its own fact rather than
@@ -203,7 +210,10 @@ export class BenchWorkService implements IBenchWorkService {
       };
     }
 
-    const collected = await this.collectWorks(executors.map((c) => c.id));
+    const collected = await this.collectWorks(
+      executors.map((c) => c.id),
+      await this.access.filterFor(viewerId, salesSpaceId)
+    );
     const total = collected.total;
     const works = await this.orderHolds.overlay(collected.works);
     const projected = await this.project(works, viewerId, supervises);
@@ -233,7 +243,11 @@ export class BenchWorkService implements IBenchWorkService {
     };
   }
 
-  async claimNext(viewerId: string, supervises: boolean): Promise<BenchClaimNextResultView> {
+  async claimNext(
+    viewerId: string,
+    supervises: boolean,
+    salesSpaceId?: string
+  ): Promise<BenchClaimNextResultView> {
     // Reuses listBenchWork's OWN sort and eligibility — no second ordering to
     // keep in sync with `compareBenchWork`, and `claimable` is the same
     // predicate `claimParcel` re-checks at write time.
@@ -248,7 +262,7 @@ export class BenchWorkService implements IBenchWorkService {
     // that had just told them there was nothing there. Whatever the list is
     // scoped to, the button must pick from the same set: a control that can
     // reach past what the operator can see is one they cannot reason about.
-    const { works } = await this.listBenchWork(viewerId, supervises);
+    const { works } = await this.listBenchWork(viewerId, supervises, salesSpaceId);
     const top = works.find(
       (row) => row.state === 'packable' && row.claimable && row.assignmentState !== 'mine'
     );
@@ -274,13 +288,15 @@ export class BenchWorkService implements IBenchWorkService {
   async listPackedToday(
     dayStart: Date,
     dayEnd: Date,
-    viewerId?: string
+    viewerId?: string,
+    salesSpaceId?: string
   ): Promise<BenchPackedTodayListView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) return { works: [], total: 0 };
 
     const page = await this.worklist.list({
       assignedConnectionId: executors.map((c) => c.id),
+      ...(await this.access.filterFor(viewerId, salesSpaceId)),
       parcelClosedAfter: dayStart,
       parcelClosedBefore: dayEnd,
       limit: FULFILLMENT_WORKLIST_MAX_LIMIT,
@@ -325,12 +341,17 @@ export class BenchWorkService implements IBenchWorkService {
     return { works: rows, total: page.total };
   }
 
-  async getMetrics(now: Date, viewerId?: string): Promise<BenchMetricsView> {
+  async getMetrics(
+    now: Date,
+    viewerId?: string,
+    salesSpaceId?: string
+  ): Promise<BenchMetricsView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) {
       return { packedToday: 0, packedYesterday: 0, toPackAllBenches: 0, packedTodayByViewer: 0 };
     }
     const connectionIds = executors.map((c) => c.id);
+    const access = await this.access.filterFor(viewerId, salesSpaceId);
 
     const todayStart = new Date(now);
     todayStart.setHours(0, 0, 0, 0);
@@ -344,18 +365,21 @@ export class BenchWorkService implements IBenchWorkService {
     const [packedToday, packedYesterday, toPackAllBenches, packedByViewer] = await Promise.all([
       this.worklist.list({
         assignedConnectionId: connectionIds,
+        ...access,
         parcelClosedAfter: todayStart,
         parcelClosedBefore: now,
         limit: 1,
       }),
       this.worklist.list({
         assignedConnectionId: connectionIds,
+        ...access,
         parcelClosedAfter: yesterdayStart,
         parcelClosedBefore: yesterdayCutoff,
         limit: 1,
       }),
       this.worklist.list({
         assignedConnectionId: connectionIds,
+        ...access,
         // `cancelled` is deliberately EXCLUDED here, unlike `listBenchWork`'s
         // own selection — that list shows a cancelled parcel so a packer
         // spots a tote that must NOT be packed, but "to pack" is a backlog
@@ -370,6 +394,7 @@ export class BenchWorkService implements IBenchWorkService {
         ? Promise.resolve({ total: 0 })
         : this.worklist.list({
             assignedConnectionId: connectionIds,
+            ...access,
             parcelClosedAfter: todayStart,
             parcelClosedBefore: now,
             packedByUserId: viewerId,
@@ -396,7 +421,8 @@ export class BenchWorkService implements IBenchWorkService {
    * overdue parcels.
    */
   private async collectWorks(
-    executorIds: readonly string[]
+    executorIds: readonly string[],
+    access: Pick<FulfillmentWorkListFilter, 'orderSource'>
   ): Promise<{ works: FulfillmentWorkView[]; total: number }> {
     const works: FulfillmentWorkView[] = [];
     // Keyed by work id, because paging a LIVE table can hand the same row back
@@ -412,6 +438,7 @@ export class BenchWorkService implements IBenchWorkService {
         status: BENCH_WORK_STATUSES,
         requestStatus: BENCH_WORK_REQUEST_STATUSES,
         assignedConnectionId: executorIds,
+        ...access,
         orderBy: 'createdAt_ASC',
         limit: FULFILLMENT_WORKLIST_MAX_LIMIT,
         offset,

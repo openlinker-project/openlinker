@@ -3,7 +3,7 @@
  *
  * Exercises the real `OrderRecordRepository.findMany` against Testcontainers
  * Postgres for the server-side sortable columns: `total` / `items` / `customer`
- * (JSONB-derived from `orderSnapshot`) and `status` (the health ordinal),
+ * (JSONB-derived from `orderSnapshot`) and `status` (the display status),
  * including the `dir` direction override. Mirrors the dispatch-SLA spec's
  * harness + seed-then-assert-order pattern.
  *
@@ -181,28 +181,39 @@ describe('Order column sort (integration)', () => {
     ]);
   });
 
-  it('sorts by status ascending using the triage-urgency ordinal (needs_attention first)', async () => {
+  it('sorts by the display status, worst first, newest first within one status (#4664)', async () => {
     const ds = harness.getDataSource();
-    const synced = await createTestOrderRecord(ds, {
+    // Written best first, so neither the insert order nor `createdAt` gives the answer.
+    const off = await createTestOrderRecord(ds, { sourceConnectionId: SOURCE, cancelledAt: new Date() });
+    const done = await createTestOrderRecord(ds, { sourceConnectionId: SOURCE });
+    const sent = await createTestOrderRecord(ds, { sourceConnectionId: SOURCE });
+    const todo = await createTestOrderRecord(ds, { sourceConnectionId: SOURCE });
+    const hold = await createTestOrderRecord(ds, {
       sourceConnectionId: SOURCE,
-      recordStatus: 'ready',
-      syncStatus: [{ destinationConnectionId: SOURCE, status: 'synced' }],
+      activeHoldReason: 'operator',
     });
-    const needsAttention = await createTestOrderRecord(ds, {
+    const badOlder = await createTestOrderRecord(ds, {
       sourceConnectionId: SOURCE,
-      recordStatus: 'ready',
       syncStatus: [{ destinationConnectionId: SOURCE, status: 'failed' }],
     });
-    const awaitingMapping = await createTestOrderRecord(ds, {
+    const badNewer = await createTestOrderRecord(ds, {
       sourceConnectionId: SOURCE,
       recordStatus: 'awaiting_mapping',
-      syncStatus: [],
     });
-    const awaitingDispatch = await createTestOrderRecord(ds, {
-      sourceConnectionId: SOURCE,
-      recordStatus: 'ready',
-      syncStatus: [{ destinationConnectionId: SOURCE, status: 'pending' }],
-    });
+    await ds.query(
+      `UPDATE order_records SET "createdAt" = now() - interval '1 hour' WHERE "internalOrderId" = $1`,
+      [badOlder.internalOrderId],
+    );
+    for (const [order, status] of [
+      [done, 'delivered'],
+      [sent, 'dispatched'],
+    ] as const) {
+      await ds.query(
+        `INSERT INTO shipments ("id", "orderId", "connectionId", "shippingMethod", "status", "direction")
+         VALUES ($1, $2, $3, 'kurier', $4, 'outbound')`,
+        [`ol_shipment_sort_${status}`, order.internalOrderId, SOURCE, status],
+      );
+    }
 
     // Scoped to `SOURCE` (#3316) — see the note on the first `it` in this file.
     const { items } = await repository.findMany(
@@ -210,12 +221,9 @@ describe('Order column sort (integration)', () => {
       PAGE,
     );
 
-    expect(items.map((o) => o.internalOrderId)).toEqual([
-      needsAttention.internalOrderId, // 0
-      awaitingMapping.internalOrderId, // 1
-      awaitingDispatch.internalOrderId, // 2
-      synced.internalOrderId, // 3
-    ]);
+    expect(items.map((o) => o.internalOrderId)).toEqual(
+      [badNewer, badOlder, hold, todo, sent, done, off].map((o) => o.internalOrderId),
+    );
   });
 
   it('sorts by payment status ascending (alphabetical), NULLs last (#1713)', async () => {

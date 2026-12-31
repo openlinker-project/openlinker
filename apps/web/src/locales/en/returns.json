@@ -978,6 +978,7 @@
   },
   "rmaList": {
     "allChannels": "All channels",
+    "allSalesSpaces": "All spaces",
     "bulk": {
       "clear": "Clear",
       "confirm": {
@@ -1076,6 +1077,7 @@
     "retry": "Try again",
     "returnFields": "Product, number, buyer and channel",
     "rules": "Rules",
+    "salesSpaceLabel": "Space",
     "searchLabel": "Search returns",
     "searchPlaceholder": "Number, buyer or product",
     "selectAll": "Select all",
@@ -1093,7 +1095,8 @@
       "transit": "On the way"
     },
     "tabsLabel": "Returns by state",
-    "title": "Returns and complaints"
+    "title": "Returns and complaints",
+    "unknownSalesSpace": "Unknown space"
   },
   "rmaReport": {
     "back": "Returns and complaints",
