@@ -737,6 +737,7 @@ describe('ProductPublishBuilderService', () => {
         const command = await service.buildPublishProductCommand(baseInput);
 
         expect(command.variantGroup?.imageUrls).toEqual(['http://img/red', 'http://img/main']);
+        expect(command.variantGroup?.ownImageUrls).toEqual(['http://img/red']);
         expect(command.content?.imageUrls).toEqual([
           'http://img/main',
           'http://img/red',
@@ -751,6 +752,7 @@ describe('ProductPublishBuilderService', () => {
         });
 
         expect(command.variantGroup).not.toHaveProperty('imageUrls');
+        expect(command.variantGroup).not.toHaveProperty('ownImageUrls');
         expect(command.content?.imageUrls).toEqual(['http://img/mine']);
       });
     });

@@ -33,6 +33,16 @@ function readConfigValue(source: unknown, key: string): unknown {
   }, config);
 }
 
+/** A connection test that passed and reported that no permission is missing. */
+function passedWithEveryPermission(result: unknown): boolean {
+  if (typeof result !== 'object' || result === null) return false;
+  const { success, permissions } = result as {
+    success?: unknown;
+    permissions?: { missing?: unknown };
+  };
+  return success === true && Array.isArray(permissions?.missing) && permissions.missing.length === 0;
+}
+
 export const RELEASE_STEPS: readonly ReleaseStepEntry[] = [
   {
     id: 'shipping-routing',
@@ -141,5 +151,27 @@ export const RELEASE_STEPS: readonly ReleaseStepEntry[] = [
       ctx.connection.platformType === 'prestashop' &&
       ctx.connection.capabilities.includes('OrderSource'),
     completeOn: { mutationKey: CONNECTION_UPDATE_KEY, when: () => false },
+  },
+  {
+    // #4728: a product with variants now needs webservice permissions the key of an
+    // existing connection does not have, and until then such a publish is refused.
+    id: 'prestashop-variant-permissions',
+    viewable: false,
+    scope: 'connection',
+    introducedIn: '0.27.0',
+    importance: () => 'required',
+    requires: 'connections:write',
+    routePattern: 'connections/:connectionId',
+    routeParams: (ctx) => ({ connectionId: ctx.connection?.id ?? '' }),
+    search: '?tab=actions',
+    target: 'connection-test',
+    appliesWhen: (ctx) =>
+      ctx.connection !== null &&
+      ctx.connection.platformType === 'prestashop' &&
+      ctx.connection.capabilities.includes('ProductPublisher'),
+    completeOn: {
+      mutationKey: ['connections', 'test'],
+      when: (_variables, _before, result) => passedWithEveryPermission(result),
+    },
   },
 ];

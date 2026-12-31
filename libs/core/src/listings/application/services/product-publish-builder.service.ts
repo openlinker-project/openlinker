@@ -379,6 +379,8 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
         }
       }
     }
+    const dedicated = new Set((variant.images ?? []).map((url) => url.trim()));
+    const ownImageUrls = (variationImages ?? []).filter((url) => dedicated.has(url));
     return {
       groupId: variant.productId,
       attributes: flattenAttributes(variant.attributes),
@@ -386,6 +388,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       ...(variationImages !== null && variationImages.length > 0
         ? { imageUrls: variationImages }
         : {}),
+      ...(ownImageUrls.length > 0 ? { ownImageUrls } : {}),
     };
   }
 

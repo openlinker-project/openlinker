@@ -299,7 +299,8 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       connection,
       undefined,
       this.productTaxRateResolver,
-      this.salesCountryResolver
+      this.salesCountryResolver,
+      cache
     );
 
     this.logger.log(`PrestaShop adapters created successfully for connection: ${connection.id}`);

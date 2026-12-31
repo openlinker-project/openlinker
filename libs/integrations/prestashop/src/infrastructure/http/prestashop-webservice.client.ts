@@ -348,9 +348,11 @@ export class PrestashopWebserviceClient implements IPrestashopWebserviceClient {
     const form = new FormData();
     form.append('image', new Blob([imageBytes], { type: mimeType }), filename);
 
+    // Asked for JSON, PrestaShop answers with the bytes of the photo. Only the XML
+    // answer names the image (#4733).
     const headers = new Headers({
       Authorization: `Basic ${this.getBasicAuth()}`,
-      'Output-Format': 'JSON',
+      'Output-Format': 'XML',
     });
 
     // Own AbortController — intentionally not using requestWithRetry because

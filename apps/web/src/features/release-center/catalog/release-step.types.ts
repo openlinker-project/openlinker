@@ -34,8 +34,8 @@ export interface ReleaseStepContext {
 export interface ReleaseStepCompletion {
   /** TanStack Query mutation key the release center observes. */
   mutationKey: readonly string[];
-  /** True when this successful mutation did what the step asks. */
-  when: (variables: unknown, before: unknown) => boolean;
+  /** True when this successful mutation did what the step asks. `result` is what the mutation returned. */
+  when: (variables: unknown, before: unknown, result?: unknown) => boolean;
 }
 
 export interface ReleaseStepEntry {
@@ -55,6 +55,8 @@ export interface ReleaseStepEntry {
   /** Router path with `:params`, checked against the router by the catalog check. */
   routePattern: string;
   routeParams: (ctx: ReleaseStepContext) => Readonly<Record<string, string>>;
+  /** Query of the page, when the target sits on a tab that is not the default one, e.g. `?tab=actions`. */
+  search?: string;
   /** Value of the `data-tour` attribute the guided tour highlights. */
   target: string;
   /** False when the step's page cannot be opened without the right to change settings: the view tour leaves it out. Default true. */

@@ -3,11 +3,11 @@
  *
  * Optional sub-capability of `ShopProductManagerPort`: the shop publishes the
  * variants of a product as ONE product with choices (a WooCommerce variable
- * product, Shopify product options), so `PublishProductCommand.variantGroup`
+ * product, Shopify product options, PrestaShop combinations), so `PublishProductCommand.variantGroup`
  * already tells the shop what makes each variant different.
  *
  * An adapter that does not declare it publishes each variant as a product of its
- * own and ignores `variantGroup` (PrestaShop). Core then sends the axes of the
+ * own and ignores `variantGroup`. Core then sends the axes of the
  * variant as ordinary parameters, because they reach that shop no other way.
  *
  * Guard-only: not in a manifest and not in `CoreCapabilityValues`.

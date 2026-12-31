@@ -20,6 +20,8 @@ export interface ObservedMutation {
   meta: Readonly<Record<string, unknown>> | undefined;
   /** Connection as it was before the save, when known. */
   before: ReleaseStepContext['connection'] | undefined;
+  /** What the mutation returned. */
+  result?: unknown;
 }
 
 function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
@@ -35,7 +37,8 @@ export function connectionIdOf(
     const id = (variables as { connectionId?: unknown }).connectionId;
     if (typeof id === 'string') return id;
   }
-  return null;
+  // The connection test takes the id alone.
+  return typeof variables === 'string' ? variables : null;
 }
 
 /** Item keys to mark done (`auto`). Empty when nothing applies. */
@@ -57,7 +60,7 @@ export function completedStepItemKeys(
     };
     if (step.scope === 'connection' && ctx.connection === null) continue;
     if (!step.appliesWhen(ctx)) continue;
-    if (!step.completeOn.when(observed.variables, observed.before)) continue;
+    if (!step.completeOn.when(observed.variables, observed.before, observed.result)) continue;
     keys.push(releaseStepItemKey(step.id, step.scope === 'connection' ? connectionId : null));
   }
   return keys;

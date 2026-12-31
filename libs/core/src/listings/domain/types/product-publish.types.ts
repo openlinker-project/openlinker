@@ -144,6 +144,12 @@ export interface PublishProductVariantGroup {
    * shows one picture per variation takes the first.
    */
   imageUrls?: string[];
+  /**
+   * The part of `imageUrls` the catalogue keeps for this variant itself, without
+   * the shared gallery. Absent when it has none. An adapter for a shop that shows
+   * the whole gallery for a variation without pictures assigns only these.
+   */
+  ownImageUrls?: string[];
 }
 
 /**

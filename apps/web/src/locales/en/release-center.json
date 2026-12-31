@@ -408,6 +408,13 @@
       "viewBody": "The module in the shop reports changes to OpenLinker at this address.",
       "why": "The new module 1.13.1 reports a changed order status at once. With an older one OpenLinker sees it at the next check, every 10 minutes by default."
     },
+    "prestashop-variant-permissions": {
+      "title": "Let OpenLinker create variants in PrestaShop",
+      "tourBody": "First add the new permissions to the webservice key in PrestaShop. Then test the connection here. The result names every permission that is still missing.",
+      "tourTitle": "Can OpenLinker create variants?",
+      "viewBody": "Here you check the connection. The result names every permission the PrestaShop key does not have.",
+      "why": "Products with sizes or colours now arrive as one product with a choice. Add the new permissions to your PrestaShop key, then test the connection."
+    },
     "shipping-routing": {
       "title": "Check who ships each delivery method",
       "tourBody": "Every delivery method has a sender assigned. Check the list, fix what is wrong, then save on the page.",

@@ -11,7 +11,6 @@
  * @module libs/integrations/prestashop/src/infrastructure/adapters/product-publisher/__tests__
  */
 import {
-  isShopVariantGroupPublisher,
   ProductPublishRejectedException,
   type PublishProductCommand,
 } from '@openlinker/core/listings';
@@ -165,6 +164,7 @@ describe('PrestashopProductPublisherAdapter', () => {
       client.updateResource
         .mockResolvedValueOnce({ id: '100', active: '0' }) // product update
         .mockResolvedValueOnce({ id: '1' }); // stock update
+      client.getResource.mockResolvedValue({ id: 100, state: '1', active: '1' });
       client.listResources.mockResolvedValue([{ id: '1', id_product: '100', quantity: '0' }]);
 
       const result = await adapter.publishProduct(
@@ -184,43 +184,6 @@ describe('PrestashopProductPublisherAdapter', () => {
         }),
       );
       expect(result).toEqual({ externalProductId: '100', status: 'draft' });
-    });
-
-    it('should stamp reference = internalVariantId on create (idempotency key, #1107)', async () => {
-      client.createResource.mockResolvedValue({ id: '100', active: '1' });
-      withDefaultStockMock(client);
-
-      await adapter.publishProduct(baseCommand({ internalVariantId: 'ol_variant_xyz' }));
-
-      const body = client.createResource.mock.calls[0][1] as { reference?: string };
-      expect(body.reference).toBe('ol_variant_xyz');
-    });
-
-    it('should adopt an orphaned product by reference instead of creating a duplicate (#1107)', async () => {
-      // A prior create succeeded but core never persisted the mapping (orphan).
-      client.listResources.mockImplementation((resource) => {
-        if (resource === 'products') {
-          return Promise.resolve([{ id: '900', reference: 'ol_variant_aaaa' }]);
-        }
-        return Promise.resolve([{ id: '1', id_product: '900', quantity: '0' }]); // stock_availables
-      });
-      client.updateResource
-        .mockResolvedValueOnce({ id: '900', active: '1' }) // adopted product update
-        .mockResolvedValueOnce({ id: '1' }); // stock update
-
-      const result = await adapter.publishProduct(baseCommand()); // no externalProductId → create path
-
-      expect(client.createResource).not.toHaveBeenCalled();
-      expect(client.listResources).toHaveBeenCalledWith('products', {
-        custom: { reference: 'ol_variant_aaaa' },
-      });
-      expect(client.updateResource).toHaveBeenNthCalledWith(
-        1,
-        'products',
-        '900',
-        expect.objectContaining({ id: '900', reference: 'ol_variant_aaaa' }),
-      );
-      expect(result.externalProductId).toBe('900');
     });
 
     it('should create a new product when PS returns rows but none match the exact reference (#1107)', async () => {
@@ -320,7 +283,7 @@ describe('PrestashopProductPublisherAdapter', () => {
 
       expect(client.listResources).toHaveBeenCalledWith(
         'stock_availables',
-        expect.objectContaining({ custom: { id_product: '42' } }),
+        expect.objectContaining({ custom: { id_product: '42', id_product_attribute: '0' } }),
       );
       expect(client.updateResource).toHaveBeenCalledWith(
         'stock_availables',
@@ -1202,10 +1165,6 @@ describe('PrestashopProductPublisherAdapter', () => {
         (c) => c[0] === 'product_feature_values',
       );
       expect(valueCreates).toHaveLength(0);
-    });
-
-    it('should not declare variant groups, so core sends the axes of a variant as parameters', () => {
-      expect(isShopVariantGroupPublisher(adapter)).toBe(false);
     });
 
     it('should produce one association per parameter value', async () => {

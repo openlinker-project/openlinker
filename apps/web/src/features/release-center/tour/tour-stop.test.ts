@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTourStop, walkableSteps } from './tour-stop';
+import { isAtTourStop, resolveTourStop, showsTourStopQuery, walkableSteps } from './tour-stop';
 
 const steps = [
   { stepId: 'packing-owner', connectionId: 'c1', importance: 'optional' as const },
@@ -25,5 +25,42 @@ describe('resolveTourStop', () => {
     expect(stop(0)).toMatchObject({ path: '/connections', search: '?space=' });
     expect(stop(1)?.search).toBe('?space=default');
     expect(stop(2)?.search).toBeUndefined();
+  });
+});
+
+describe('a step on a tab of its page', () => {
+  const stop = resolveTourStop({
+    stepId: 'prestashop-variant-permissions',
+    connectionId: 'c1',
+    importance: 'required',
+  });
+
+  it('should open the page on that tab', () => {
+    expect(stop).toMatchObject({ path: '/connections/c1', search: '?tab=actions' });
+  });
+
+  it('should be shown only on that tab', () => {
+    const at = (search: string): boolean =>
+      stop !== null && isAtTourStop(stop, { pathname: '/connections/c1', search });
+    expect(at('?tab=actions&from=bell')).toBe(true);
+    expect(at('?tab=health')).toBe(false);
+    expect(at('')).toBe(false);
+  });
+});
+
+describe('showsTourStopQuery', () => {
+  it('should ask for nothing when the stop has no query', () => {
+    expect(showsTourStopQuery(undefined, '?space=default')).toBe(true);
+  });
+
+  it('should ask for no query at all when the stop clears it', () => {
+    expect(showsTourStopQuery('', '')).toBe(true);
+    expect(showsTourStopQuery('', '?space=default')).toBe(false);
+  });
+
+  it('should need every key of the stop, with its value', () => {
+    expect(showsTourStopQuery('?space=default&add=all', '?add=all&space=default')).toBe(true);
+    expect(showsTourStopQuery('?space=', '?space=')).toBe(true);
+    expect(showsTourStopQuery('?space=', '')).toBe(false);
   });
 });

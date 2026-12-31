@@ -159,7 +159,7 @@ read) and `ShopProductPriceUpdater` on its `ProductPublisher` adapter. Shoper im
 (write, #3713), `ShopCategoryBrowser`, `ShopAttributeReader` and
 `ShopProductStatusReader` (read, #3806) on its `ProductPublisher` adapter.
 Shopify implements all eight. PrestaShop as a publisher implements
-`CategoryProvisioner`. WooCommerce and Shopify implement
+`CategoryProvisioner`. WooCommerce, Shopify and PrestaShop (#4728) implement
 `ShopVariantGroupPublisher` (#4711). WooCommerce, Shoper, Shopify and PrestaShop implement
 `ShopProductVisibilityWriter` (#3962). Shopify is the only shop adapter that
 implements `ShopCurrencyDeclarer`; a WooCommerce, Shoper or PrestaShop
