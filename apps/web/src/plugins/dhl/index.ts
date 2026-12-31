@@ -46,7 +46,6 @@ export const dhlPlugin: OpenLinkerPlugin = definePlugin({
         wizard: dhlSetupRoute,
         code: 'DHL',
         place: 'shipping',
-        counts: 'accounts',
         order: 3,
         loginFields: [
           {

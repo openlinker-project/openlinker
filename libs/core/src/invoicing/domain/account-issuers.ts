@@ -7,13 +7,13 @@
  *
  * @module libs/core/src/invoicing/domain
  */
-import type { FirmScope } from '@openlinker/core/firms';
+import type { SalesSpaceScope } from '@openlinker/core/sales-spaces';
 import { NO_SERVICE, readServiceChoices } from '@openlinker/core/identifier-mapping';
 import type { SalesDocumentOrderFacts } from '@openlinker/core/sales-documents';
 
 export function withAccountIssuers(
   facts: SalesDocumentOrderFacts,
-  scope: FirmScope | undefined
+  scope: SalesSpaceScope | undefined
 ): SalesDocumentOrderFacts {
   const { invoice, receipt } = readServiceChoices(scope?.source?.config);
   if (invoice === undefined && receipt === undefined) return facts;

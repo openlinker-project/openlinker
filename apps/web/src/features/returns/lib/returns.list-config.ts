@@ -6,7 +6,7 @@
  * on the way, closed), the Columns panel offers the facts a row can show, and
  * the sorts order the page on screen (`GET /returns` takes no sort).
  *
- * Filter keys are the API's own (`tab`, `sourceConnectionId`), so a saved view
+ * Filter keys are the API's own (`tab`, `salesSpaceId`, `sourceConnectionId`), so a saved view
  * passes the server's check against `ListReturnsQueryDto`.
  *
  * @module apps/web/src/features/returns/lib
@@ -63,7 +63,7 @@ export function createReturnsListRegistry(input: ReturnsListConfigInput): ListRe
       ],
       {},
     ),
-    filters: [{ key: 'tab', parse: isReturnListTab }, { key: 'sourceConnectionId' }],
+    filters: [{ key: 'tab', parse: isReturnListTab }, { key: 'salesSpaceId' }, { key: 'sourceConnectionId' }],
     sorts: [
       { key: 'opened', dir: 'desc', label: input.sorts.openedDesc },
       { key: 'opened', dir: 'asc', label: input.sorts.openedAsc },

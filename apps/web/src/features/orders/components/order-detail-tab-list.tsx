@@ -7,7 +7,7 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { TabsList, TabsTrigger } from '@openlinker/ui';
 import type { OrderDetailTabId } from '../lib/order-detail-tabs';
 
@@ -22,15 +22,28 @@ export interface OrderDetailTabEntry {
 
 export function OrderDetailTabList({
   tabs,
+  activeTab,
   ariaLabel,
   attentionLabel,
 }: {
   tabs: readonly OrderDetailTabEntry[];
+  activeTab: OrderDetailTabId;
   ariaLabel: string;
   attentionLabel: string;
 }): ReactElement {
+  const listRef = useRef<HTMLDivElement>(null);
+  // On a phone the strip is wider than the screen: a link to `?tab=history` must show History.
+  // `scrollLeft` and not `scrollIntoView`, which would also move the page.
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = list?.querySelector<HTMLElement>(`#order-tab-${activeTab}`);
+    if (list && tab) {
+      list.scrollLeft += tab.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - tab.offsetWidth) / 2;
+    }
+  }, [activeTab]);
+
   return (
-    <TabsList aria-label={ariaLabel} className="order-detail__tab-list">
+    <TabsList ref={listRef} aria-label={ariaLabel} className="order-detail__tab-list">
       {tabs.map((tab) => (
         <TabsTrigger
           key={tab.id}

@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
-import { useIsAdmin } from '../../../shared/auth/use-permission';
+import { useIsAdmin, useIsPackerSession } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
 import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
@@ -159,7 +159,7 @@ export function BenchClosed({
         ? copy.failed
         : label?.state === 'none'
           ? shopLabel
-            ? interpolate(copy.shop, { name: parcel.route?.processorName ?? '' })
+            ? interpolate(copy.shop, { name: parcel.route?.processorName ?? copy.theShop })
             : copy.dispatch
           : label?.state === 'pending'
             ? copy.pending
@@ -235,6 +235,8 @@ export function BenchClosed({
           broker: true,
         })
       : (parcel.route?.processorName ?? label?.carrier ?? null);
+  // A packer is not told which connection works on the parcel (#4667).
+  const packer = useIsPackerSession();
   const connectionsQuery = useConnectionsQuery();
   // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
   // chip is the fallback when the record carries no connection id.
@@ -242,7 +244,7 @@ export function BenchClosed({
   const docChip = (
     platformType: string | null
   ): ReactNode =>
-    platformType === null ? null : docConnectionId !== null ? (
+    packer || platformType === null ? null : docConnectionId !== null ? (
       <ConnectionChip
         connectionId={docConnectionId}
         name={salesDoc?.connectionName ?? connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
@@ -472,7 +474,7 @@ export function BenchClosed({
               <b>{shopLabel ? copy.slotShopTitle : copy.slotDispatchTitle}</b>
               <small>
                 {shopLabel
-                  ? interpolate(copy.slotShopBody, { name: parcel.route?.processorName ?? '' })
+                  ? interpolate(copy.slotShopBody, { name: parcel.route?.processorName ?? copy.theShop })
                   : parcel.route === null || parcel.route.processorKind === 'omp_fulfilled'
                     ? copy.slotNoCarrierBody
                     : parcel.route.processorAvailable
@@ -526,7 +528,9 @@ export function BenchClosed({
                   name={parcel.channel.name}
                   channel={benchChipChannel(platforms, parcel.channel.platformType)}
                 />
-              ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName !== null ? (
+              ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName === null ? null : packer ? (
+                <span className="cell-meta">{labelChipName}</span>
+              ) : (
                 <span className={parcel.route?.processorAvailable === false ? 'bench-chip-off' : undefined}>
                 {label?.carrierConnectionId != null ? (
                   <ConnectionChip
@@ -538,7 +542,7 @@ export function BenchClosed({
                   <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />
                 )}
                 </span>
-              ) : null}
+              )}
               <span className="bench-list__r">
                 {labelLive
                   ? printAction('label', (id) => apiClient.bench.downloadLabel(id))

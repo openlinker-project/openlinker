@@ -55,9 +55,11 @@ export {
 } from './lib/release-center-requests';
 export {
   publishNotification,
+  replaceNotification,
   type MessageNotification,
   type NotificationAction,
   type NotificationDraft,
   type NotificationSeverity,
 } from './lib/notification-store';
+export { useNotificationMessages } from './hooks/use-notification-messages';
 export { registerNotificationRule, type NotificationRule } from './lib/notification-rules';

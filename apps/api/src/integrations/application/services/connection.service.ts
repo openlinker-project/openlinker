@@ -11,10 +11,10 @@
  * @see {@link ConnectionPort} for the core port
  */
 import {
-  ConnectionsOfDifferentFirmsError,
-  FIRMS_SERVICE_TOKEN,
-  IFirmsService,
-} from '@openlinker/core/firms';
+  ConnectionsOfDifferentSalesSpacesError,
+  SALES_SPACES_SERVICE_TOKEN,
+  ISalesSpacesService,
+} from '@openlinker/core/sales-spaces';
 import {
   validateDeliveryOnDocumentsShape,
   validateGiftOnDocumentsShape,
@@ -25,6 +25,9 @@ import {
   findPaymentMethodMapKeyCollisions,
   isPaymentMethod,
   normalizeSourcePaymentMethodKey,
+  ONE_SHOP_ORDER_DESTINATION,
+  isOrderShop,
+  ORDER_DESTINATION_CONFIG_KEY,
 } from '@openlinker/core/orders';
 import {
   BadRequestException,
@@ -95,6 +98,7 @@ import {
   isSingleEmailAddress,
   readBuyerEmailsConfig,
   findBuyerDataRetentionConfigIssue,
+  isSalesAccount,
 } from '@openlinker/core/identifier-mapping';
 import type {
   AdapterMetadata,
@@ -234,8 +238,8 @@ export class ConnectionService implements IConnectionService {
     @Inject(SYNC_JOBS_SERVICE_TOKEN)
     private readonly syncJobs: ISyncJobsService,
     // #4670: whose connection it is.
-    @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService,
+    @Inject(SALES_SPACES_SERVICE_TOKEN)
+    private readonly salesSpaces: ISalesSpacesService,
     // #4674: a new connection may be the only answer to an open choice.
     @Inject(SERVICE_CHOICES_SERVICE_TOKEN)
     private readonly serviceChoices: IServiceChoicesService
@@ -1808,11 +1812,15 @@ export class ConnectionService implements IConnectionService {
       // read from gets it filled in, so it does not start life unable to
       // create a single offer. Before validation, so the filled key is
       // validated like any other.
-      const firmId = await this.firms.resolveFirmForNewConnection({
+      const salesSpaceId = await this.salesSpaces.resolveSalesSpaceForNewConnection({
         platformType: rest.platformType,
-        firmId: rest.firmId ?? undefined,
+        salesSpaceId: rest.salesSpaceId ?? undefined,
       });
-      const config = await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, firmId);
+      const config = this.withOneShop(
+        await this.withDefaultMasterCatalog(rest.config, enabledCapabilities, salesSpaceId),
+        enabledCapabilities,
+        metadata.supportedCapabilities
+      );
 
       // #509 / #587 — validate the platform-specific config shape on create
       // (was platformType-keyed static record; now adapterKey-keyed registry
@@ -1834,7 +1842,7 @@ export class ConnectionService implements IConnectionService {
         this.validateSalesDocumentBatchConfig(config);
         this.assertReceiptNotBatched(config, enabledCapabilities, undefined, undefined);
         await this.validateStockLocationOverride(config, undefined);
-        await this.assertCatalogueOfSameFirm({ id: '', name: rest.name, firmId }, config, undefined);
+        await this.assertCatalogueOfSameSalesSpace({ id: '', name: rest.name, salesSpaceId }, config, undefined);
         await this.validateConfigShape(metadata.adapterKey, config);
         // #2407 — above the credential-persistence block below, which requires
         // that a 400 from validation never leaves an orphan credential row.
@@ -1880,7 +1888,7 @@ export class ConnectionService implements IConnectionService {
           // `updateCredentials`).
           credentialsRef: resolvedCredentialsRef ?? '',
           enabledCapabilities,
-          firmId,
+          salesSpaceId,
         });
       } catch (error) {
         if (createdCredentialRef) {
@@ -1908,13 +1916,13 @@ export class ConnectionService implements IConnectionService {
       }
       await this.enqueueInitialCatalogSync(connection);
       await this.enqueueInitialTaxonomySync(connection);
-      if (setupItemId !== undefined && firmId !== null) {
+      if (setupItemId !== undefined && salesSpaceId !== null) {
         try {
-          await this.firms.completeSetupItem(firmId, setupItemId, connection.id);
+          await this.salesSpaces.completeSetupItem(salesSpaceId, setupItemId, connection.id);
         } catch (error) {
           // The connection exists; failing the request would invite a second one.
           this.logger.warn(
-            `Could not close setup item ${setupItemId} of firm ${firmId}: ${(error as Error).message}`
+            `Could not close setup item ${setupItemId} of sales space ${salesSpaceId}: ${(error as Error).message}`
           );
         }
       }
@@ -1927,19 +1935,19 @@ export class ConnectionService implements IConnectionService {
   }
 
   /**
-   * Refuse a source of products that belongs to another firm (ADR-093): orders
+   * Refuse a source of products that belongs to another sales space (ADR-093): orders
    * follow the same link. Checked only when the link changes, so an unrelated
    * save is not refused for a state it did not create.
    */
-  private async assertCatalogueOfSameFirm(
-    connection: Pick<Connection, 'id' | 'name' | 'firmId'>,
+  private async assertCatalogueOfSameSalesSpace(
+    connection: Pick<Connection, 'id' | 'name' | 'salesSpaceId'>,
     config: ConnectionConfig,
     previous: ConnectionConfig | undefined
   ): Promise<void> {
     const named = config['masterCatalogConnectionId'];
     if (typeof named !== 'string' || named === '') return;
     if (named === previous?.['masterCatalogConnectionId']) return;
-    if ((await this.firms.list()).length < 2) return;
+    if ((await this.salesSpaces.list()).length < 2) return;
     let shop: Connection;
     try {
       shop = await this.connectionPort.get(named);
@@ -1947,9 +1955,28 @@ export class ConnectionService implements IConnectionService {
       if (error instanceof ConnectionNotFoundException) return;
       throw error;
     }
-    if ((shop.firmId ?? null) !== (connection.firmId ?? null)) {
-      throw new ConnectionsOfDifferentFirmsError(connection, shop);
+    if ((shop.salesSpaceId ?? null) !== (connection.salesSpaceId ?? null)) {
+      throw new ConnectionsOfDifferentSalesSpacesError(connection, shop);
     }
+  }
+
+  /**
+   * A new account sends its orders to one shop (ADR-093). Accounts made before
+   * that rule carry no such mark, so their orders go where they always went.
+   * A shop gets no mark either: it names no other shop, so with the mark its own
+   * orders would reach nobody, not even Subiekt GT, and the page has no choice to undo it.
+   */
+  private withOneShop(
+    config: ConnectionConfig,
+    enabledCapabilities: readonly string[],
+    supportedCapabilities: readonly string[]
+  ): ConnectionConfig {
+    const present: unknown = config?.[ORDER_DESTINATION_CONFIG_KEY];
+    return isSalesAccount(enabledCapabilities) &&
+      !isOrderShop(enabledCapabilities, supportedCapabilities) &&
+      (present === undefined || present === null)
+      ? { ...config, [ORDER_DESTINATION_CONFIG_KEY]: ONE_SHOP_ORDER_DESTINATION }
+      : config;
   }
 
   /**
@@ -1969,7 +1996,7 @@ export class ConnectionService implements IConnectionService {
   private async withDefaultMasterCatalog(
     config: ConnectionConfig,
     enabledCapabilities: readonly string[],
-    firmId: string | null
+    salesSpaceId: string | null
   ): Promise<ConnectionConfig> {
     const publishes =
       enabledCapabilities.includes('OfferManager') ||
@@ -1980,11 +2007,11 @@ export class ConnectionService implements IConnectionService {
 
     let candidates: Connection[];
     try {
-      const severalFirms = (await this.firms.list()).length > 1;
+      const severalSalesSpaces = (await this.salesSpaces.list()).length > 1;
       candidates = (await this.connectionPort.list({ status: 'active' })).filter(
         (c) =>
           c.enabledCapabilities.includes('ProductMaster') &&
-          (!severalFirms || (firmId !== null && c.firmId === firmId))
+          (!severalSalesSpaces || (salesSpaceId !== null && c.salesSpaceId === salesSpaceId))
       );
     } catch (error) {
       this.logger.warn(
@@ -2307,7 +2334,7 @@ export class ConnectionService implements IConnectionService {
           existing.enabledCapabilities
         );
         await this.validateStockLocationOverride(patch.config, existing.config);
-        await this.assertCatalogueOfSameFirm(existing, patch.config, existing.config);
+        await this.assertCatalogueOfSameSalesSpace(existing, patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
         // #2407 — inside this branch, which is correct ONLY because a patch
         // omitting both `config` and `configPatch` cannot move the A2 claim. A

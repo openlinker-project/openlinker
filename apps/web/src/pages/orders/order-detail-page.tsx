@@ -11,7 +11,7 @@
  * @module apps/web/src/pages/orders
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { useIsPackerSession, useWriteAccess } from '../../shared/auth/use-permission';
+import { useIsPackerSession, usePermission, useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -101,6 +101,7 @@ import { canOfferGenerateLabel } from '../../features/orders/lib/order-peek-next
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
+import { BuyerBlocklistCard } from '../../features/orders/components/buyer-blocklist-card';
 import { DestinationRoutingCallout } from '../../features/orders/components/destination-routing-callout';
 import { MultipackHoldBanner } from '../../features/bundles';
 import { orderStatusLabel } from '../../features/orders/lib/order-status-label';
@@ -228,6 +229,7 @@ export function OrderDetailPage(): ReactElement {
   // A packer works on the pack bench; the order routes refuse them anyway (#4286).
   const isPacker = useIsPackerSession();
   const demoMode = useDemoMode();
+  const canWriteShipments = usePermission('shipments:write');
   const canAddGift = useWriteAccess('gifts:write', demoMode).canWrite;
   const [giftDialogOpen, setGiftDialogOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(false);
@@ -541,7 +543,8 @@ export function OrderDetailPage(): ReactElement {
   const hasShippingCapability = connections.some((c) =>
     c.supportedCapabilities.includes(SHIPPING_CAPABILITY),
   );
-  const shipmentStatuses = shipmentsQuery.data?.items.map((s) => s.status) ?? null;
+  const shipmentStatuses = 
+    shipmentsQuery.data?.items.filter((s) => s.direction !== 'return').map((s) => s.status) ?? null;
   const fulfillment = deriveFulfillment(shipmentStatuses, hasShippingCapability);
   // Carrier precedence (#1617): the shipment record's `carrier` is the actual
   // carrier of record on a booked shipment — prefer it over the snapshot's
@@ -710,12 +713,12 @@ export function OrderDetailPage(): ReactElement {
       (error: unknown) => showToast({ tone: 'error', description: describeApiError(error, 'orders') }),
     );
   };
-  const nextStep = issues[0] ?? null;
-  const issueTabs = new Set(
-    issues
-      .filter((i) => i.tone !== 'info')
-      .map((i) => i.tab),
-  );
+  // An `info` step is the ordinary next thing to do, not a problem.
+  const problems = issues.filter((i) => i.tone !== 'info');
+  // The ordinary step shows only when no problem does, so "All issues (N)" opens a list of N.
+  const steps = problems.length > 0 ? problems : issues;
+  const nextStep = steps[0] ?? null;
+  const issueTabs = new Set(problems.map((i) => i.tab));
   const tabLabels: Record<OrderDetailTabId, string> = {
     overview: copy.tabs.overview,
     shipping: copy.tabs.shippingAndDocuments,
@@ -745,6 +748,7 @@ export function OrderDetailPage(): ReactElement {
                 internalOrderId={internalOrderId}
                 packedAt={order.packedAt}
                 packedByUserId={order.packedByUserId}
+                cancelled={isCancelledOrder}
                 handled={order.handledInOpenLinker}
                 waiting={deriveWaiting(order, ordersCopy)}
                 packedInShop={
@@ -853,7 +857,8 @@ export function OrderDetailPage(): ReactElement {
   ];
 
   // #4526 - one rule with the orders list: never offer a label the shipping card refuses (#928).
-  const canGenerateLabel = canOfferGenerateLabel({
+  // `usePermission`, as on that card: a session that may not write shipments is offered nothing.
+  const canGenerateLabel = canWriteShipments && canOfferGenerateLabel({
     fulfillmentState: fulfillment,
     cancelled: isCancelledOrder,
     paymentStatus: snapshot.paymentStatus,
@@ -978,7 +983,7 @@ export function OrderDetailPage(): ReactElement {
         tags={<OrderTagsHeaderRow internalOrderId={internalOrderId} />}
         actions={headerActions}
         accent={nextStep ? nextStep.tone : 'ok'}
-        issuesCount={issues.length}
+        issuesCount={problems.length}
         onShowIssues={() => { setIssuesOpen(true); }}
         buyerName={
           [snapshot.shippingAddress?.firstName, snapshot.shippingAddress?.lastName]
@@ -986,11 +991,6 @@ export function OrderDetailPage(): ReactElement {
             .join(' ') || null
         }
         channelName={cancelSourceName}
-        statusPill={
-          nextStep && nextStep.tone !== 'info'
-            ? { tone: nextStep.tone === 'error' ? 'error' : 'warning', label: copy.nextStep.short[nextStep.kind] }
-            : null
-        }
         deliveryFact={[carrier, snapshot.pickupPoint?.name].filter(Boolean).join(', ') || null}
         shipByFact={
           shipByView && order.dispatchByAt
@@ -1000,7 +1000,7 @@ export function OrderDetailPage(): ReactElement {
         footer={
           issues.length > 0 ? (
             <OrderNextStepCard
-              steps={issues}
+              steps={steps}
               tabLabels={tabLabels}
               onOpenTab={handleTabChange}
               expanded={issuesOpen}
@@ -1149,6 +1149,9 @@ export function OrderDetailPage(): ReactElement {
         </div>
       ) : null}
 
+      {/* Keyed per order: its release state must not follow to a cached next order. */}
+      <BuyerBlocklistCard key={`blocklist:${order.internalOrderId}`} activeHold={order.activeHold} />
+
       <DestinationRoutingCallout
         reason={order.destinationRoutingBlockReason}
         detail={order.destinationRoutingBlockDetail}
@@ -1208,6 +1211,7 @@ export function OrderDetailPage(): ReactElement {
           ariaLabel={copy.tabs.ariaLabel}
           attentionLabel={copy.tabs.needsAttention}
           tabs={tabEntries}
+          activeTab={activeTab}
         />
 
       <TabsContent value="overview" forceMount className="order-detail__tab">
@@ -1289,6 +1293,7 @@ export function OrderDetailPage(): ReactElement {
             deliveryOwner={deliveryOwner}
             deliveryResolution={order.deliveryResolution}
             deliveryRider={order.deliveryRider}
+            cancelled={isCancelledOrder}
             sourceConnectionId={order.sourceConnectionId}
             sourceDeliveryMethodId={order.sourceDeliveryMethodId}
             sourceDeliveryMethodName={order.sourceDeliveryMethodName}
@@ -1410,7 +1415,7 @@ export function OrderDetailPage(): ReactElement {
       <TabsContent value="notes" forceMount className="order-detail__tab">
           {/* #3531/#3533 - notes are a fact about every order, independent of
               which integration it came through. Their own tab since #4526. */}
-          <div id="order-notes" className="order-detail__card" tabIndex={-1}>
+          <div className="order-detail__card">
             <OrderNotesPanel
               key={order.internalOrderId}
               internalOrderId={internalOrderId}

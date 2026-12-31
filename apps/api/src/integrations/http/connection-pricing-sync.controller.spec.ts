@@ -33,6 +33,7 @@ describe('ConnectionPricingSyncController', () => {
   describe('get', () => {
     it('projects the domain view into a ConnectionPricingSyncResponseDto', async () => {
       pricingSync.getPricingSync.mockResolvedValue({
+        currency: 'PLN',
         default: { mode: 'manual', rule: null },
         sources: [
           {
@@ -68,6 +69,7 @@ describe('ConnectionPricingSyncController', () => {
   describe('update', () => {
     it('defaults an absent sourceOverrides to {} and threads expectedUpdatedAt through', async () => {
       pricingSync.updatePricingSync.mockResolvedValue({
+        currency: 'PLN',
         default: { mode: 'automatic', rule: null },
         sources: [],
       });
@@ -88,10 +90,12 @@ describe('ConnectionPricingSyncController', () => {
 
     it('passes a supplied sourceOverrides map through unchanged', async () => {
       pricingSync.updatePricingSync.mockResolvedValue({
+        currency: 'PLN',
         default: { mode: 'manual', rule: null },
         sources: [],
       });
       const body = {
+        currency: 'PLN',
         default: { mode: 'manual', rule: null },
         sourceOverrides: { 'src-1': { mode: 'automatic' } },
       } as unknown as UpdatePricingSyncDto;

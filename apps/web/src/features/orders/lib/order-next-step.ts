@@ -85,6 +85,8 @@ export function deriveOrderIssues(input: OrderNextStepInput): OrderNextStep[] {
     issues.push({ kind: 'shipment-failed', tone: 'warning', tab: 'shipping' });
   } else if (
     input.fulfillment === 'not-shipped' &&
+    // A held order is not ready to ship, whatever its label route says.
+    input.activeHoldLabel === null &&
     input.recordReady &&
     !input.awaitingPayment &&
     input.shipmentsLoaded &&

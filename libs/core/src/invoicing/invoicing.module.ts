@@ -11,7 +11,7 @@
  *
  * @module libs/core/src/invoicing
  */
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsModule } from '@openlinker/core/integrations';
@@ -73,7 +73,7 @@ export {
       InvoiceNumberingRouteOrmEntity,
       InvoiceNumberGapNoteOrmEntity,
     ]),
-    FirmsModule, // connections of another firm are out of reach (ADR-093)
+    SalesSpacesModule, // connections of another sales space are out of reach (ADR-093)
     // InvoiceService injects INTEGRATIONS_SERVICE_TOKEN to resolve the
     // 'Invoicing' capability adapter per-connection. IntegrationsModule exports
     // that token but is NOT @Global, so it must be imported (mirrors

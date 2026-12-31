@@ -14,10 +14,10 @@ import type { PlatformPlace } from '../../../shared/plugins';
 import type { Connection, CoreCapability } from '../api/connections.types';
 
 export interface EmbeddedSetup {
-  firmId: string;
-  /** One contract for many firms: it belongs to none of them, the page shares it afterwards. */
+  salesSpaceId: string;
+  /** One contract for many sales spaces: it belongs to none of them, the page shares it afterwards. */
   shared: boolean;
-  /** The item of the firm's setup plan this wizard connects. */
+  /** The item of the sales space's setup plan this wizard connects. */
   setupItemId: string;
   /** What the platform was ticked for. */
   roles: readonly PlatformPlace[];
@@ -43,9 +43,14 @@ export function AfterSetup({ children }: { children: ReactNode }): ReactElement 
   return setup.afterwards && createPortal(children, setup.afterwards);
 }
 
-/** What the server needs to file a new connection under its firm and its plan item. */
-export function firmTarget(setup: EmbeddedSetup | null): { firmId?: string; setupItemId?: string } {
-  return setup && !setup.shared ? { firmId: setup.firmId, setupItemId: setup.setupItemId } : {};
+/** What the server needs to file a new connection under its sales space and its plan item. */
+export function salesSpaceTarget(setup: EmbeddedSetup | null): {
+  salesSpaceId?: string;
+  setupItemId?: string;
+} {
+  return setup && !setup.shared
+    ? { salesSpaceId: setup.salesSpaceId, setupItemId: setup.setupItemId }
+    : {};
 }
 
 const CAPABILITIES_OF: Partial<Record<PlatformPlace, readonly CoreCapability[]>> = {
@@ -92,7 +97,7 @@ export function rememberSetupReturn(setup: EmbeddedSetup | null, state: string):
       STORAGE_KEY,
       JSON.stringify({
         state,
-        firmId: setup.firmId,
+        salesSpaceId: setup.salesSpaceId,
         setupItemId: setup.setupItemId,
         shared: setup.shared,
       })
@@ -114,14 +119,14 @@ export function peekSetupReturn(state: string | null): SetupReturn | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as {
       state?: unknown;
-      firmId?: unknown;
+      salesSpaceId?: unknown;
       setupItemId?: unknown;
       shared?: unknown;
     } | null;
     if (saved?.state !== state) return null;
-    const { firmId, setupItemId } = saved;
-    if (typeof firmId !== 'string' || typeof setupItemId !== 'string') return null;
-    const params = new URLSearchParams({ firm: firmId, connect: setupItemId });
+    const { salesSpaceId, setupItemId } = saved;
+    if (typeof salesSpaceId !== 'string' || typeof setupItemId !== 'string') return null;
+    const params = new URLSearchParams({ space: salesSpaceId, connect: setupItemId });
     return { to: `/connections?${params.toString()}`, shared: saved.shared === true };
   } catch {
     return null;
@@ -140,7 +145,7 @@ export function clearSetupReturn(): void {
 export interface SetupReturnState {
   /** Why it did not go through. */
   setupLoginFailed?: string;
-  /** A contract for many firms was connected; the page still has to share it. */
+  /** A contract for many sales spaces was connected; the page still has to share it. */
   setupShared?: string;
 }
 

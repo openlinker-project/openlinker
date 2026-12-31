@@ -27,6 +27,9 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Settings of this installation (#1497). A classic script on purpose: it
+         runs before the application's deferred module reads it. -->
+    <script src="/config.js"></script>
     <title>%OG_TITLE_PREFIX%%PAGE_TITLE%</title>
     <meta name="description" content="%OG_TITLE_PREFIX%%PAGE_DESCRIPTION%" />
     <!--

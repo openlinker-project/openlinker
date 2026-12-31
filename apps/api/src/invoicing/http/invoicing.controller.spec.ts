@@ -7,8 +7,8 @@
  *
  * @module apps/api/src/invoicing/http
  */
-import { FIRM_SCOPE_SERVICE_TOKEN } from '@openlinker/core/firms';
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import { SALES_SPACE_SCOPE_SERVICE_TOKEN } from '@openlinker/core/sales-spaces';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import { Test } from '@nestjs/testing';
 import {
   ConflictException,
@@ -353,7 +353,7 @@ describe('InvoicingController', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [InvoicingController],
       providers: [
-        { provide: FIRM_SCOPE_SERVICE_TOKEN, useValue: singleFirmScopeService() },
+        { provide: SALES_SPACE_SCOPE_SERVICE_TOKEN, useValue: singleSalesSpaceScopeService() },
         { provide: INVOICE_SERVICE_TOKEN, useValue: invoiceService },
         { provide: ORDER_RECORD_SERVICE_TOKEN, useValue: orders },
         {
@@ -1711,6 +1711,24 @@ describe('InvoicingController', () => {
         getRegulatoryDocument: jest
           .fn()
           .mockRejectedValue(new UnsupportedRegulatoryDocumentKindError('confirmation')),
+      } as InvoicingPort;
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+      await expect(
+        controller.downloadUpo('rec-inv-1', mockResponse()),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('should 409 when a cleared invoice has no confirmation file yet (#4702)', async () => {
+      invoiceService.getInvoiceById.mockResolvedValue(clearedRecord());
+      const adapter: InvoicingPort = {
+        issueInvoice: jest.fn(),
+        getInvoice: jest.fn(),
+        upsertCustomer: jest.fn(),
+        getSupportedDocumentTypes: jest.fn().mockReturnValue([]),
+        getRegulatoryDocument: jest
+          .fn()
+          .mockRejectedValue(new RegulatoryDocumentNotReadyError('confirmation')),
       } as InvoicingPort;
       integrations.getCapabilityAdapter.mockResolvedValue(adapter);
 

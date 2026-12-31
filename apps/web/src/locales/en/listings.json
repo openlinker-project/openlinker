@@ -1893,12 +1893,6 @@
       "clearAll": "Clear all",
       "searchAriaLabel": "Search listings by product name, SKU, EAN or external ID",
       "searchPlaceholder": "Product name, SKU, EAN or external ID"
-    },
-    "views": {
-      "all": "All listings",
-      "ariaLabel": "Listings views",
-      "countUnavailable": "Count unavailable",
-      "priceChanges": "Price changes"
     }
   },
   "offerCreationStatusBadge": {

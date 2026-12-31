@@ -290,6 +290,26 @@ describe('OrderRecordService', () => {
       expect(callArg.recordStatus).toBe('ready');
     });
 
+    it('should keep the delivery deadline on a re-sync and drop an unreadable one (#4663)', async () => {
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+      const promised = { ...createMockOrder(), deliveryTime: { to: '2026-12-30T18:00:00+01:00' } };
+
+      await service.persistOrder(promised, 'source-connection-123', 'event-456');
+      await service.persistOrder(promised, 'source-connection-123', 'event-457');
+      await service.persistOrder(
+        { ...createMockOrder(), deliveryTime: { to: 'soon' } },
+        'source-connection-123',
+        'event-458'
+      );
+
+      const [first, second, third] = repository.upsertWithLineItems.mock.calls.map(
+        ([record]) => record.orderSnapshot
+      );
+      expect(first.deliveryTime).toEqual({ to: '2026-12-30T17:00:00.000Z' });
+      expect(second.deliveryTime).toEqual(first.deliveryTime);
+      expect(third).not.toHaveProperty('deliveryTime');
+    });
+
     it('should keep a re-imported order redacted once its buyer data was removed (#4178)', async () => {
       const order = createMockOrder();
       repository.isBuyerDataRedacted.mockResolvedValueOnce(true);

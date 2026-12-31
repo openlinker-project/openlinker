@@ -96,4 +96,7 @@ export interface IFulfillmentWorklistService {
    * @throws {FulfillmentWorkNotFoundError} no such work.
    */
   claimAssignment(workId: string, userId: string): Promise<ClaimFulfillmentWorkAssignmentResult>;
+
+  /** Hand back the unstarted parcels of a packer who lost access to their sales spaces (#4667). */
+  releaseUnstarted(userId: string, keepSources: readonly string[]): Promise<number>;
 }

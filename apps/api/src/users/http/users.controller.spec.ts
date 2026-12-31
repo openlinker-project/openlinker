@@ -6,6 +6,7 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
+import { PackerSalesSpacesService } from '../packer-sales-spaces.service';
 import { UsersController } from './users.controller';
 import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import {
@@ -36,6 +37,8 @@ const makeActor = (id = 'actor-1'): AuthenticatedUser => ({
 
 const makeService = (): jest.Mocked<IUserManagementService> => ({
   getEmail: jest.fn(),
+  getPackSalesSpaces: jest.fn(),
+  setPackSalesSpaces: jest.fn(),
   listUsers: jest.fn(),
   approveUser: jest.fn(),
   rejectUser: jest.fn(),
@@ -59,7 +62,10 @@ describe('UsersController', () => {
     service = makeService();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: USER_MANAGEMENT_SERVICE_TOKEN, useValue: service }],
+      providers: [
+        { provide: USER_MANAGEMENT_SERVICE_TOKEN, useValue: service },
+        { provide: PackerSalesSpacesService, useValue: { set: jest.fn() } },
+      ],
     }).compile();
     controller = module.get(UsersController);
   });
@@ -138,6 +144,7 @@ describe('UsersController', () => {
           displayName: null,
           online: false,
           stationLabel: null,
+          packSalesSpaceIds: null,
         },
       ]);
     });

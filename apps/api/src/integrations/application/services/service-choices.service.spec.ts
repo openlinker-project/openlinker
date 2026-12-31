@@ -1,9 +1,9 @@
 import {
-  ConnectionsOfDifferentFirmsError,
-  FirmScope,
-  type IFirmsService,
-  type IFirmScopeService,
-} from '@openlinker/core/firms';
+  ConnectionsOfDifferentSalesSpacesError,
+  SalesSpaceScope,
+  type ISalesSpacesService,
+  type ISalesSpaceScopeService,
+} from '@openlinker/core/sales-spaces';
 import {
   ConnectionNotFoundException,
   type Connection,
@@ -31,7 +31,7 @@ const connection = (
     status: 'active',
     config: {},
     enabledCapabilities,
-    firmId: 'firm-1',
+    salesSpaceId: 'sales-space-1',
     ...over,
   }) as Connection;
 
@@ -49,7 +49,7 @@ interface Setup {
   carrierChoice?: boolean;
   countries?: unknown[];
   shippingRules?: unknown[];
-  firm?: { skippedSteps?: string[]; setupPlan?: { marketplaceLabels: boolean } };
+  salesSpace?: { skippedSteps?: string[]; setupPlan?: { marketplaceLabels: boolean } };
 }
 
 function setup({
@@ -57,7 +57,7 @@ function setup({
   carrierChoice = true,
   countries = [],
   shippingRules = [],
-  firm = {},
+  salesSpace = {},
 }: Setup) {
   const update = jest.fn().mockResolvedValue(undefined);
   const assertMayWorkTogether = jest.fn().mockResolvedValue(undefined);
@@ -77,20 +77,27 @@ function setup({
       resolveAdapterMetadata: () => Promise.resolve({ carrierChoice }),
     } as unknown as IIntegrationsService,
     {
-      list: () => Promise.resolve([{ id: 'firm-1', skippedSteps: [], setupPlan: null, ...firm }]),
-    } as unknown as IFirmsService,
+      list: () =>
+        Promise.resolve([
+          { id: 'sales-space-1', skippedSteps: [], setupPlan: null, ...salesSpace },
+        ]),
+    } as unknown as ISalesSpacesService,
     {
       assertMayWorkTogether,
+      forConnection: (id: string) =>
+        Promise.resolve(
+          new SalesSpaceScope(all.find((c) => c.id === id) ?? null, false, new Set())
+        ),
       forConnections: (ids: readonly string[]) =>
         Promise.resolve(
           new Map(
             ids.map((id) => [
               id,
-              new FirmScope(all.find((c) => c.id === id) ?? null, false, new Set()),
+              new SalesSpaceScope(all.find((c) => c.id === id) ?? null, false, new Set()),
             ])
           )
         ),
-    } as unknown as IFirmScopeService,
+    } as unknown as ISalesSpaceScopeService,
     { getRules: () => Promise.resolve(shippingRules) } as unknown as IFulfillmentRoutingService,
     {
       listConfiguredCountries: () => Promise.resolve(countries),
@@ -148,13 +155,13 @@ describe('ServiceChoicesService', () => {
       });
     });
 
-    it('should save nothing when the chosen connection belongs to another firm', async () => {
+    it('should save nothing when the chosen connection belongs to another sales space', async () => {
       const { service, update, assertMayWorkTogether } = setup({ all: [allegro(), inpost()] });
       assertMayWorkTogether.mockRejectedValue(
-        new ConnectionsOfDifferentFirmsError(allegro(), inpost())
+        new ConnectionsOfDifferentSalesSpacesError(allegro(), inpost())
       );
       await expect(service.choose('allegro', { courier: 'inpost' })).rejects.toBeInstanceOf(
-        ConnectionsOfDifferentFirmsError
+        ConnectionsOfDifferentSalesSpacesError
       );
       expect(update).not.toHaveBeenCalled();
     });
@@ -174,7 +181,7 @@ describe('ServiceChoicesService', () => {
           {
             configPatch: {
               masterCatalogConnectionId: 'shop',
-              orderDestination: null,
+              orderDestination: 'one-shop',
               catalogueMode: 'linked',
               serviceChoices: { locker: 'inpost', courier: 'none', invoice: 'infakt' },
             },
@@ -183,6 +190,49 @@ describe('ServiceChoicesService', () => {
       ]);
       expect(resume).toHaveBeenCalledWith('allegro');
       expect(reevaluate).toHaveBeenCalledWith('allegro');
+    });
+
+    it.each<[string, Setup['all'], ServiceChoicesInput, Record<string, unknown>]>([
+      [
+        'keep sending to the other shop when a source of products is picked',
+        [allegro(), shop(), shop({ id: 'shop-2' })],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop' },
+      ],
+      [
+        'count a program that takes orders as another shop',
+        [allegro(), shop(), connection('subiekt', ['OrderProcessorManager', 'Invoicing'])],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop' },
+      ],
+      [
+        'keep sending to a shop that is switched off for now',
+        [allegro(), shop(), shop({ id: 'shop-2', status: 'disabled' })],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop' },
+      ],
+      [
+        'send to one shop when asked to',
+        [allegro(), shop(), shop({ id: 'shop-2' })],
+        { onlyToShop: true },
+        { orderDestination: 'one-shop' },
+      ],
+      [
+        'send to every shop again when asked to',
+        [allegro({ config: { orderDestination: 'one-shop' } }), shop(), shop({ id: 'shop-2' })],
+        { onlyToShop: false },
+        { orderDestination: null },
+      ],
+      [
+        'send to the picked shop after "no shop"',
+        [allegro({ config: { orderDestination: 'none' } }), shop(), shop({ id: 'shop-2' })],
+        { shop: 'shop' },
+        { masterCatalogConnectionId: 'shop', orderDestination: 'one-shop' },
+      ],
+    ])('should %s', async (_name, all, input, configPatch) => {
+      const { service, update } = setup({ all });
+      await service.choose('allegro', input);
+      expect(update).toHaveBeenCalledWith('allegro', { configPatch });
     });
 
     it('should save that the account works without a shop', async () => {
@@ -219,7 +269,6 @@ describe('ServiceChoicesService', () => {
           'allegro',
           {
             masterCatalogConnectionId: 'shop',
-            orderDestination: null,
             serviceChoices: {
               locker: 'inpost',
               courier: 'inpost',
@@ -269,7 +318,7 @@ describe('ServiceChoicesService', () => {
     it('should use the labels of the marketplace when the guide said so', async () => {
       const own = connection('allegro', ['OrderSource', 'OfferManager', 'ShippingProviderManager']);
       const calls = await settled(
-        { all: [own, inpost()], firm: { setupPlan: { marketplaceLabels: true } } },
+        { all: [own, inpost()], salesSpace: { setupPlan: { marketplaceLabels: true } } },
         'allegro'
       );
       expect(calls).toEqual([['allegro', { serviceChoices: { locker: 'self', courier: 'self' } }]]);
@@ -277,7 +326,7 @@ describe('ServiceChoicesService', () => {
 
     it('should sell without a catalogue when the guide skipped products', async () => {
       expect(
-        await settled({ all: [allegro()], firm: { skippedSteps: ['products'] } }, 'allegro')
+        await settled({ all: [allegro()], salesSpace: { skippedSteps: ['products'] } }, 'allegro')
       ).toEqual([['allegro', { catalogueMode: 'none' }]]);
     });
 

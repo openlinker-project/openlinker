@@ -47,6 +47,7 @@ import {
 import { useOrderSlaSummaryQuery } from '../../features/orders/hooks/use-order-sla-summary-query';
 import { useOrderStatusSummaryQuery } from '../../features/orders/hooks/use-order-status-summary-query';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
+import { usePriceChangeCountsQuery } from '../../features/price-changes/hooks/use-price-change-counts-query';
 import { useSyncJobsQuery } from '../../features/sync-jobs/hooks/use-sync-jobs-query';
 import { useWebhookDeliveriesQuery } from '../../features/webhook-deliveries/hooks/use-webhook-deliveries-query';
 
@@ -58,6 +59,7 @@ export interface NavCounts {
   jobsFailed: number | null;
   listings: number | null;
   orders: number | null;
+  priceChanges: number | null;
   webhooksFailed: number | null;
 }
 
@@ -120,6 +122,7 @@ export function useNavCounts(): NavCounts {
   const listings = useListingsQuery(undefined, PROBE);
   const jobsFailed = useSyncJobsQuery({ status: 'dead' }, PROBE);
   const webhooksFailed = useWebhookDeliveriesQuery({ status: 'failed' }, PROBE);
+  const priceChanges = usePriceChangeCountsQuery();
   const statusSummary = useOrderStatusSummaryQuery();
   const slaSummary = useOrderSlaSummaryQuery(NOT_CANCELLED);
 
@@ -130,6 +133,8 @@ export function useNavCounts(): NavCounts {
     listings: listings.data?.total ?? null,
     jobsFailed: jobsFailed.data?.total ?? null,
     webhooksFailed: webhooksFailed.data?.total ?? null,
+    // Zero waiting is the normal day, so it shows no number.
+    priceChanges: priceChanges.data?.total || null,
     failedOrders: statusSummary.data?.awaitingMapping ?? null,
     dispatchRisk: slaSummary.data ? slaSummary.data.overdue + slaSummary.data.atRisk : null,
   };

@@ -15,7 +15,7 @@ import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
 import { useBenchOpenBox } from '../hooks/bench-open-box-context';
-import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { useBenchQueueQuery } from '../hooks/use-bench-work-query';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
 import { groupBenchWork } from '../lib/bench-work-presentation';
 import { BenchIcon } from './bench-icons';
@@ -48,7 +48,7 @@ export function BenchQueueRail({
   now = new Date(),
 }: BenchQueueRailProps): ReactElement {
   const copy = useMessages('bench').queue;
-  const query = useBenchWorkQuery();
+  const query = useBenchQueueQuery();
   const openBox = useBenchOpenBox();
   const works = query.data?.works ?? [];
   // Yours and the free ones: another packer's parcel is not work for this person.
@@ -100,7 +100,7 @@ export function BenchQueueRail({
                 onClick={() => {
                   onOpenParcel?.(work.workId);
                 }}
-                title={`${work.orderReference} · ${work.buyerName ?? ''}\n${first?.name ?? ''}\n${due.time === '' ? '' : `${due.time} · `}${rel}`}
+                title={`${work.orderReference} · ${work.buyerName ?? ''}\n${first?.name ?? ''}\n${due.at === '' ? '' : `${due.at} · `}${rel}`}
                 aria-label={interpolate(copy.person.railOpen, {
                   reference: work.orderReference,
                   buyer: work.buyerName ?? '',
@@ -114,7 +114,7 @@ export function BenchQueueRail({
                 />
                 {more > 0 ? <i className="bench-rail-col__more">+{more}</i> : null}
                 <small>
-                  {isOpen && openBox !== null ? `${openBox.verified}/${openBox.total}` : due.time || '-'}
+                  {isOpen && openBox !== null ? `${openBox.verified}/${openBox.total}` : due.at || '-'}
                 </small>
               </button>
             </li>

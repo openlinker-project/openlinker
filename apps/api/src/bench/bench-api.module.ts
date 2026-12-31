@@ -28,6 +28,7 @@ import { MappingsModule as CoreMappingsModule } from '@openlinker/core/mappings'
 import { OrdersModule } from '@openlinker/core/orders';
 import { ProductsModule } from '@openlinker/core/products';
 import { ShippingModule } from '@openlinker/core/shipping';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { SyncModule } from '@openlinker/core/sync';
 
 import { IntegrationsModule } from '../integrations/integrations.module';
@@ -53,6 +54,7 @@ import { BenchPresenceService } from './application/services/bench-presence.serv
 import { BenchShortfallService } from './application/services/bench-shortfall.service';
 import { BenchPackingSlipService } from './application/services/bench-packing-slip.service';
 import { BenchOrderHoldOverlay } from './application/services/bench-order-hold.overlay';
+import { BenchAccessService } from './application/services/bench-access.service';
 import { BenchChannelResolver } from './application/services/bench-channel.resolver';
 import { BenchPackingPolicyResolver } from './application/services/bench-packing-policy.resolver';
 import { BenchRouteResolver } from './application/services/bench-route.resolver';
@@ -72,6 +74,7 @@ import { BenchWorkController } from './http/bench-work.controller';
     ShippingModule,
     // #3654 - the per-work lock serialising a label replacement.
     SyncModule,
+    SalesSpacesModule,
     IntegrationsModule,
     InventoryModule,
     // #3958 - FULFILLMENT_ROUTING_SERVICE_TOKEN, so the label card can say who
@@ -91,6 +94,7 @@ import { BenchWorkController } from './http/bench-work.controller';
     BenchExecutorResolver,
     BenchRouteResolver,
     BenchChannelResolver,
+    BenchAccessService,
     BenchOrderHoldOverlay,
     BenchPackingSlipService,
     BenchShortfallService,

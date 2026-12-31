@@ -32,6 +32,7 @@ describe('UserRepository', () => {
     status: 'pending',
     analyticsConsent: true,
     packStationLabel: null,
+    packSalesSpaceIds: null,
     lastActiveAt: null,
     displayName: null,
     mustChangePassword: false,

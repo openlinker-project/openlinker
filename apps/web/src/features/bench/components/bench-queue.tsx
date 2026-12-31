@@ -40,8 +40,9 @@ import {
 } from '../hooks/use-bench-claim-mutation';
 import { useBenchUnlabelledQuery } from '../hooks/use-bench-documents-query';
 import { useBenchExpediteMutation } from '../hooks/use-bench-expedite-mutation';
+import { useBenchSalesSpace } from '../hooks/bench-sales-space-context';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
-import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { useBenchQueueQuery } from '../hooks/use-bench-work-query';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { compareQueueOrder, describeQueueDeadline } from '../lib/bench-queue-deadline';
@@ -54,6 +55,7 @@ import {
 import { BenchIcon } from './bench-icons';
 import { BenchPersonFilter, initialsOf } from './bench-person-filter';
 import { BenchQueueRow } from './bench-queue-row';
+import { BenchSalesSpaceFilter } from './bench-sales-space-filter';
 import { usePackersQuery } from '../../users';
 import { OrderNumber } from '../../orders';
 
@@ -117,7 +119,7 @@ export function BenchQueue({
   const workCopy = copy.work;
   const plural = usePlural();
   const now = useNow(injectedNow);
-  const query = useBenchWorkQuery();
+  const query = useBenchQueueQuery();
   const unlabelledQuery = useBenchUnlabelledQuery();
   const packedTodayQuery = useBenchPackedTodayQuery();
   const expedite = useBenchExpediteMutation();
@@ -160,6 +162,7 @@ export function BenchQueue({
     interactive && write.canWrite
   );
 
+  const { salesSpaceId } = useBenchSalesSpace();
   const works = useMemo(() => query.data?.works ?? [], [query.data]);
   const { toPack, doNotPack } = useMemo(() => groupBenchWork(works), [works]);
   const matches = (rows: readonly BenchWork[]): BenchWork[] =>
@@ -407,6 +410,8 @@ export function BenchQueue({
         </p>
       ) : null}
 
+      {staff && (salesSpaceId !== null || !nothingToPack) ? <BenchSalesSpaceFilter /> : null}
+
       {staff && !nothingToPack ? (
         <BenchPersonFilter value={person} onChange={setPerson} counts={assignedCounts} />
       ) : null}
@@ -470,7 +475,11 @@ export function BenchQueue({
           </div>
         ) : nothingAtAll ? (
           <p className="bench-queue__none" data-testid="bench-queue-empty">
-            {routingReady ? queueCopy.noneEmpty : queueCopy.noneNotRouted}
+            {salesSpaceId !== null && routingReady
+              ? queueCopy.salesSpace.empty
+              : routingReady
+                ? queueCopy.noneEmpty
+                : queueCopy.noneNotRouted}
           </p>
         ) : showLog ? (
           <>

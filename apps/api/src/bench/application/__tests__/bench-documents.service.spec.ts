@@ -8,6 +8,7 @@
  *
  * @module apps/api/src/bench/application/__tests__
  */
+import type { BenchAccessService } from '../services/bench-access.service';
 import type { FulfillmentWorkView, IFulfillmentWorklistService } from '@openlinker/core/fulfillment';
 import type { IInvoiceService } from '@openlinker/core/invoicing';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
@@ -110,7 +111,8 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
         findByFulfillmentWorkIds: jest.fn().mockResolvedValue(new Map()),
       } as unknown as IShipmentQueryService,
       salesDocuments as unknown as ISalesDocumentViewService,
-      { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver
+      { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver,
+      { filterFor: jest.fn().mockResolvedValue({}) } as unknown as BenchAccessService
     );
   });
 
@@ -328,7 +330,8 @@ describe('BenchDocumentsService - the label (#4333, #4334)', () => {
         findByFulfillmentWorkIds: jest.fn().mockResolvedValue(new Map([[work.id, shipments]])),
       } as unknown as IShipmentQueryService,
       { getForOrders: jest.fn().mockResolvedValue(new Map()) } as unknown as ISalesDocumentViewService,
-      { resolve: jest.fn().mockResolvedValue(opts.route ?? null) } as unknown as BenchRouteResolver
+      { resolve: jest.fn().mockResolvedValue(opts.route ?? null) } as unknown as BenchRouteResolver,
+      { filterFor: jest.fn().mockResolvedValue({}) } as unknown as BenchAccessService
     );
   }
 
