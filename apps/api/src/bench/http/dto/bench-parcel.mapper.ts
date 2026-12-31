@@ -138,6 +138,11 @@ export function toChannelResponseDto(
     connectionId: channel.connectionId,
     name: channel.name,
     platformType: channel.platformType,
+    salesSpace: channel.salesSpace && {
+      id: channel.salesSpace.id,
+      name: channel.salesSpace.name,
+      color: channel.salesSpace.color,
+    },
   };
 }
 

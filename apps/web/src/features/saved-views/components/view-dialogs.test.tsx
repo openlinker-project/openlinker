@@ -88,6 +88,15 @@ describe('ViewDialogs', () => {
     expect(await screen.findByText('A view with this name already exists.')).toBeInTheDocument();
   });
 
+  it('should say above the buttons that saving failed (#4661)', async () => {
+    renderWithProviders(<ViewDialogs {...props({ onCreate: vi.fn().mockResolvedValue('error') })} />);
+    await userEvent.type(await screen.findByLabelText('Name'), 'Fresh name');
+    await userEvent.click(screen.getByRole('button', { name: 'Save view' }));
+    const alert = await screen.findByRole('alert');
+    const parts = [...alert.closest('form')!.children];
+    expect(parts.indexOf(alert)).toBe(parts.length - 2);
+  });
+
   it('should rename without offering scope or summary', async () => {
     const mine: ListView = { ...existing, id: 'mine', name: 'Mine', scope: 'personal' };
     const p = props({ dialog: { mode: 'rename', view: mine }, views: [existing, mine] });

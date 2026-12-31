@@ -64,6 +64,10 @@
       "cardMode": "single",
       "viewport": "720x520"
     },
+    "WordBadge": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
     "FilterSheet": {
       "cardMode": "single",
       "viewport": "720x520"

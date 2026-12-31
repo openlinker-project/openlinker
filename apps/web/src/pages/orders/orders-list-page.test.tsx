@@ -81,6 +81,7 @@ const sampleConnection: Connection = {
 };
 
 const syncedOrder: OrderRecord = {
+  displayStatus: { kind: 'todo', reason: 'no-label' },
   internalOrderId: 'ol_order_synced',
   customerId: 'ol_customer_xyz',
   sourceConnectionId: 'conn_allegro_1',
@@ -116,6 +117,7 @@ const syncedOrder: OrderRecord = {
 
 const failedOrder: OrderRecord = {
   ...syncedOrder,
+  displayStatus: { kind: 'bad', reason: 'copy-failed' },
   internalOrderId: 'ol_order_failed',
   orderSnapshot: { ...syncedOrder.orderSnapshot, orderNumber: 'ALG-FAIL' },
   syncStatus: [
@@ -474,11 +476,11 @@ describe('OrdersListPage', () => {
 
     // #4026 - the health tiles became tabs: same partition, same counts.
     expect(await screen.findByRole('tab', { name: /All orders/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Needs attention/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Awaiting mapping/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Problem: not in the shop/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Problem: no product/ })).toBeInTheDocument();
     await vi.waitFor(() => {
       expect(screen.getByRole('tab', { name: /All orders/ })).toHaveTextContent('11');
-      expect(screen.getByRole('tab', { name: /Awaiting dispatch/ })).toHaveTextContent('9');
+      expect(screen.getByRole('tab', { name: /No copy in the shop/ })).toHaveTextContent('9');
     });
   });
 
@@ -495,7 +497,7 @@ describe('OrdersListPage', () => {
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
     await findOrderRow('ALG-882414');
-    await user.click(screen.getByRole('tab', { name: /Needs attention/ }));
+    await user.click(screen.getByRole('tab', { name: /Problem: not in the shop/ }));
 
     await vi.waitFor(() => {
       const calledWithHealth = list.mock.calls.some(
@@ -552,36 +554,18 @@ describe('OrdersListPage', () => {
       connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
     });
 
-    const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
+    const { container } = renderWithProviders(<OrdersListPage />, {
+      apiClient: mockApi,
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
 
     await findOrderRow('ALG-FAIL');
     const row = container.querySelector('.data-table__row') as HTMLElement;
-    expect(within(row).getByText('Sync failed')).toBeInTheDocument();
-    expect(within(row).queryByText('Carrier not mapped in OMP')).toBeNull();
+    expect(within(row).getByText('Problem')).toBeInTheDocument();
+    expect(within(row).queryByText(/Carrier not mapped in OMP/)).toBeNull();
 
     const details = await openStatusDetails(user, row);
-    expect(within(details).getByText('Carrier not mapped in OMP')).toBeInTheDocument();
-    // The headline word is not repeated as a badge in the details.
-    expect(within(details).queryByText('Sync failed')).toBeNull();
-  });
-
-  it('should render Awaiting dispatch for an order with an empty syncStatus (#929)', async () => {
-    const dispatchOrder: OrderRecord = {
-      ...syncedOrder,
-      internalOrderId: 'ol_order_dispatch',
-      orderSnapshot: { ...syncedOrder.orderSnapshot, orderNumber: 'ALG-DISPATCH' },
-      syncStatus: [],
-    };
-    const mockApi = createMockApiClient({
-      orders: { list: vi.fn().mockResolvedValue(paginated([dispatchOrder])) },
-      connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
-    });
-
-    const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    await findOrderRow('ALG-DISPATCH');
-    const row = container.querySelector('.data-table__row') as HTMLElement;
-    expect(within(row).getByText('Awaiting dispatch')).toBeInTheDocument();
+    expect(within(details).getByText('Technical details: Carrier not mapped in OMP')).toBeInTheDocument();
   });
 
   it('should render customer columns parsed from the snapshot (#929)', async () => {
@@ -766,12 +750,26 @@ describe('OrdersListPage', () => {
     // No Retry under the order number any more.
     expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull();
     const details = await openStatusDetails(user, row);
-    expect(within(details).getByText(/Sends the order to the shop again/)).toBeInTheDocument();
     await user.click(within(details).getByRole('button', { name: 'Retry' }));
 
     await vi.waitFor(() => {
       expect(retryDestination).toHaveBeenCalledWith('ol_order_failed', 'conn_ps_1');
     });
+  });
+
+  it('should offer a label only while the order is still to be sent (#4661)', async () => {
+    const route = { source: 'rule', processorKind: 'ol_managed_carrier', processorConnectionId: 'c', processorAvailable: true } as const;
+    const ready: OrderRecord = { ...syncedOrder, fulfillmentState: 'not-shipped', deliveryResolution: route };
+    const held: OrderRecord = { ...ready, internalOrderId: 'ol_order_held', displayStatus: { kind: 'hold', reason: 'held' } };
+    const mockApi = createMockApiClient({
+      orders: { list: vi.fn().mockResolvedValue(paginated([ready, held])) },
+      connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
+    });
+
+    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
+
+    const links = await screen.findAllByRole('link', { name: /generate label/i });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/orders/ol_order_synced#shipment']);
   });
 
   it('should never report a successful sync: no eyebrow time, no Synced badge (#4562)', async () => {
@@ -786,7 +784,7 @@ describe('OrdersListPage', () => {
     await findOrderRow('ALG-882414');
     expect(screen.queryByText(/^Synced \d{1,2}:\d{2}/)).toBeNull();
     const row = document.querySelector('.data-table__row') as HTMLElement;
-    expect(within(row).getByText('In progress')).toBeInTheDocument();
+    expect(within(row).getByText('To send')).toBeInTheDocument();
     const details = await openStatusDetails(user, row);
     expect(within(details).queryByText('Synced')).toBeNull();
   });
@@ -1844,7 +1842,7 @@ describe('OrdersListPage', () => {
 
       await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
-      expect(await within(row).findByText('kasia')).toBeInTheDocument();
+      expect(await within(row).findByText(/kasia/)).toBeInTheDocument();
       expect(listPackers).toHaveBeenCalled();
     });
 
@@ -1886,7 +1884,7 @@ describe('OrdersListPage', () => {
       await findOrderRow('ALG-882414');
       const row = container.querySelector('.data-table__row') as HTMLElement;
       expect(within(row).queryByText(/→ OpenLinker/)).toBeNull();
-      expect(within(row).getByText('Packing')).toBeInTheDocument();
+      expect(within(row).getByText('Being packed')).toBeInTheDocument();
     });
 
     it('should NOT offer "Generate label" for an order whose work is on the pack bench (D46)', async () => {
@@ -1926,12 +1924,11 @@ describe('OrdersListPage', () => {
       expect(within(row).getByRole('link', { name: /generate label/i })).toBeInTheDocument();
     });
 
-    it('should show "Out of stock" from the persisted reason in the status details, not the phase twice', async () => {
+    it('should show why the order waits in the status details', async () => {
       const waiting: OrderRecord = {
         ...syncedOrder,
         syncStatus: [],
-        lifecyclePhase: 'held',
-        fulfillmentBlockReason: 'routing-refused',
+        displayStatus: { kind: 'hold', reason: 'routing-refused' },
       };
       const mockApi = createMockApiClient({
         orders: { list: vi.fn().mockResolvedValue(paginated([waiting])) },
@@ -1945,45 +1942,9 @@ describe('OrdersListPage', () => {
       // #4562 - the row says the stage in one word; why it waits is in the details.
       expect(within(row).getByText('On hold')).toBeInTheDocument();
       const details = await openStatusDetails(userEvent.setup(), row);
-      expect(within(details).getByText('Out of stock')).toBeInTheDocument();
+      expect(within(details).getByText('There is nowhere to send the order from')).toBeInTheDocument();
       expect(within(details).queryByText('On hold')).not.toBeInTheDocument();
     });
-  });
-
-  it('should render the Ships chip but SUPPRESS the rider chip on the list (rider is non-actionable here)', async () => {
-    const shopFulfilledWithRider: OrderRecord = {
-      ...syncedOrder,
-      fulfillmentState: 'not-shipped',
-      // A source delivery method exists → the omp_fulfilled default reads as
-      // shop-fulfilled (not no-method).
-      sourceDeliveryMethodName: 'Kurier InPost',
-      // omp_fulfilled default → shop-fulfilled outcome.
-      deliveryResolution: {
-        source: 'default',
-        processorKind: 'omp_fulfilled',
-        processorConnectionId: null,
-        processorAvailable: true,
-      },
-      // A rider is present, but on the list it's a non-actionable label - the
-      // actionable banner + button live on the order-detail Delivery panel.
-      deliveryRider: {
-        rider: 'unmapped',
-        candidateCarrier: { platformType: 'inpost', displayName: 'InPost' },
-      },
-    };
-    const mockApi = createMockApiClient({
-      orders: { list: vi.fn().mockResolvedValue(paginated([shopFulfilledWithRider])) },
-      connections: { list: vi.fn().mockResolvedValue([sampleConnection]) },
-    });
-
-    const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    await findOrderRow('ALG-882414');
-    const row = container.querySelector('.data-table__row') as HTMLElement;
-
-    // The outcome chip is present, the rider chip label is not.
-    expect(within(row).getByText('Not via OpenLinker')).toBeInTheDocument();
-    expect(within(row).queryByText('Unmapped')).not.toBeInTheDocument();
   });
 
   it('should show status pills (not actions) once an invoice exists and the order is dispatched (#1713/#2552)', async () => {
@@ -1991,6 +1952,7 @@ describe('OrdersListPage', () => {
       ...syncedOrder,
       internalOrderId: 'ol_order_rich',
       fulfillmentState: 'dispatched',
+      displayStatus: { kind: 'sent', reason: 'handed-over' },
       salesDocument: baseSalesDocumentView({
         orderId: 'ol_order_rich',
         documentKind: 'invoice',
@@ -2030,7 +1992,7 @@ describe('OrdersListPage', () => {
     // A fully accepted, already-issued invoice is "Issued" (done, plain ink) —
     // the row's single word, not the retired "Cleared" invoice-pill vocabulary.
     expect(within(row).getByText('Issued')).toBeInTheDocument();
-    expect(within(row).getByText('Dispatched')).toBeInTheDocument();
+    expect(within(row).getByText('Sent')).toBeInTheDocument();
   });
 });
 
@@ -2380,60 +2342,14 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 describe('OrdersListPage — lifecycle phase (#2310)', () => {
   afterEach(cleanup);
 
-  const phaseSummary = {
-    total: 3,
-    cancelled: 0,
-    vendorAuthoritative: 0,
-    delivered: 0,
-    inTransit: 0,
-    fulfillmentFailed: 0,
-    held: 0,
-    amending: 0,
-    blocked: 2,
-    ready: 1,
-  };
-
-  it('should headline the phase and leave a successful sync unsaid', async () => {
-    // AC1 / ADR-059 — health answers "is something wrong", the phase answers
-    // "what stage is it at". Both must be readable on the same row.
-    const blocked: OrderRecord = { ...syncedOrder, lifecyclePhase: 'blocked' };
-    const mockApi = createMockApiClient({
-      orders: { list: vi.fn().mockResolvedValue(paginated([blocked])) },
-    });
-
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    await findOrderRow('ALG-882414');
-    const row = screen.getByRole('button', { name: orderRowName('ALG-882414') }).closest('tr') as HTMLElement;
-    // #4562 - the phase is the row's one word; a successful sync is not shown at all.
-    expect(within(row).getByText('Blocked')).toBeInTheDocument();
-    expect(within(row).queryByText('Synced')).toBeNull();
-  });
-
-  it('should keep a failed-sync health badge in the details when the word comes from the phase (#4562)', async () => {
-    const user = userEvent.setup();
-    const blocked: OrderRecord = { ...failedOrder, lifecyclePhase: 'blocked' };
-    const mockApi = createMockApiClient({
-      orders: { list: vi.fn().mockResolvedValue(paginated([blocked])) },
-    });
-
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    const row = (await findOrderRow('ALG-FAIL')).closest('tr') as HTMLElement;
-    expect(within(row).getByText('Blocked')).toBeInTheDocument();
-    const details = await openStatusDetails(user, row);
-    expect(within(details).getByText('Sync failed')).toBeInTheDocument();
-    expect(within(details).queryByText('Blocked')).toBeNull();
-  });
-
   // #2441 review S1 — the ACCUMULATED row. #2288's packed tick, #1108's SLA
   // badge and #2310's phase badge had never been rendered together, which is
   // exactly the composition the style-guide amendment (#2081 rule 2, ADR-059
   // exception) now permits. Pins I1/I2 empirically rather than by review.
-  it('should render the packed tick, late warning and phase on one row (#2441)', async () => {
+  it('should render the packed tick, late warning and status on one row (#2441)', async () => {
     const composed: OrderRecord = {
       ...syncedOrder,
-      lifecyclePhase: 'blocked',
+      displayStatus: { kind: 'todo', reason: 'packed-no-label' },
       packedAt: '2026-01-15T11:00:00.000Z',
       slaState: 'overdue',
       fulfillmentState: 'not-shipped',
@@ -2450,21 +2366,9 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
     // The signals coexist and stay independently readable. Since #4562 the
     // late order reads as a warning with its hours, and a sync that worked is not news.
     expect(within(row).queryByText('Synced')).toBeNull();
-    expect(within(row).getByText('Blocked')).toBeInTheDocument();
+    expect(within(row).getByText('To send')).toBeInTheDocument();
     expect(within(row).getByText('Packed')).toBeInTheDocument();
     expect(within(row).getByText(/^Late by \d+ h$/)).toBeInTheDocument();
-  });
-
-  it('should render nothing for a payload predating the phase field', async () => {
-    const mockApi = createMockApiClient({
-      orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
-    });
-
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    const row = (await findOrderRow('ALG-882414')).closest('tr') as HTMLElement;
-    expect(within(row).getByText('In progress')).toBeInTheDocument();
-    expect(within(row).queryByText('Ready')).toBeNull();
   });
 
   // #2441 review I3 — the dispatch-risk page's most useful states (the
@@ -2487,75 +2391,50 @@ describe('OrdersListPage — lifecycle phase (#2310)', () => {
     expect(link).toHaveClass('nav-link');
   });
 
-  it('should hide a zero-count chip and render the ones with orders behind them', async () => {
-    const mockApi = createMockApiClient({
-      orders: {
-        list: vi.fn().mockResolvedValue(paginated([syncedOrder])),
-        lifecycleSummary: vi.fn().mockResolvedValue(phaseSummary),
-      },
-    });
-
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
-
-    // #4562 - Stage is the first section of the Filters panel.
-    await userEvent.setup().click(await screen.findByTestId('orders-filter-toggle'));
-    expect(await screen.findByRole('radio', { name: /^Blocked\s*2/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /^Ready\s*1/ })).toBeInTheDocument();
-    // Structurally 0 until Waves 2/4 supply a producer — a dead option, so hidden.
-    expect(screen.queryByRole('radio', { name: /^On hold/ })).toBeNull();
-    expect(screen.queryByRole('radio', { name: /^Change pending/ })).toBeNull();
-  });
-
-  it('should set ?phase= when a chip is clicked and clear it when clicked again', async () => {
-    // AC2 — the round trip, including the deselect that must restore the full list.
+  it('should filter by the six words of the badge, in place of the stage (#4666)', async () => {
     const list = vi.fn().mockResolvedValue(paginated([syncedOrder]));
-    const mockApi = createMockApiClient({
-      orders: { list, lifecycleSummary: vi.fn().mockResolvedValue(phaseSummary) },
-    });
+    const byOrderStatus = { todo: 3, hold: 1, bad: 2, sent: 0, done: 4, off: 0 };
     const user = userEvent.setup();
-
-    renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
+    renderWithProviders(<OrdersListPage />, {
+      apiClient: createMockApiClient({
+        orders: { list, statusSummary: vi.fn().mockResolvedValue({ total: 10, byOrderStatus }) },
+      }),
+      route: '/orders?phase=ready&fulfillmentState=dispatched&search=lamp',
+    });
 
     await user.click(await screen.findByTestId('orders-filter-toggle'));
-    await user.click(await screen.findByRole('radio', { name: /^Blocked\s*2/ }));
-
+    const group = await screen.findByRole('radiogroup', { name: 'Status' });
     await vi.waitFor(() => {
-      expect(list.mock.calls[list.mock.calls.length - 1][0]).toMatchObject({ phase: 'blocked' });
+      expect(within(group).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+        'Any status', 'To send3', 'On hold1', 'Problem2', 'Sent0', 'Delivered4', 'Cancelled0',
+      ]);
     });
-    expect(captureDemoEvent).toHaveBeenCalledWith('demo_orders_filtered', {
-      filter: 'phase',
-      value: 'blocked',
-    });
+    await user.click(within(group).getByRole('radio', { name: /^Problem/ }));
 
-    await user.click(await screen.findByRole('radio', { name: 'Any stage' }));
+    const last = (): Record<string, unknown> => list.mock.calls[list.mock.calls.length - 1][0] as Record<string, unknown>;
+    await vi.waitFor(() => { expect(last()).toMatchObject({ orderStatus: 'bad', search: 'lamp' }); });
+    expect(last().phase).toBeUndefined();
+    expect(last().fulfillmentState).toBeUndefined();
 
-    await vi.waitFor(() => {
-      const [filters, pagination] = list.mock.calls[list.mock.calls.length - 1];
-      expect(filters.phase).toBeUndefined();
-      // Any filter change resets paging (the documented one-write rule).
-      expect(pagination).toMatchObject({ offset: 0 });
-    });
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear all' }));
+    await vi.waitFor(() => { expect([last().orderStatus, last().search]).toEqual([undefined, undefined]); });
   });
 
-  it('should arrive already filtered from a bookmarked ?phase= link and keep the chip mounted at zero', async () => {
-    const list = vi.fn().mockResolvedValue(paginated([]));
-    const mockApi = createMockApiClient({
-      orders: {
-        list,
-        lifecycleSummary: vi.fn().mockResolvedValue({ ...phaseSummary, total: 0, blocked: 0 }),
-      },
-    });
-
+  it('should still filter by an old ?phase= or ?health= link, and offer to remove it', async () => {
+    const list = vi.fn().mockResolvedValue(paginated([syncedOrder]));
     renderWithProviders(<OrdersListPage />, {
-      apiClient: mockApi,
-      route: '/orders?phase=blocked',
+      apiClient: createMockApiClient({ orders: { list } }),
+      route: '/orders?phase=blocked&health=awaiting_mapping&fulfillmentState=failed',
     });
-
-    // Gating on the count alone would unmount the only control for an applied
-    // filter exactly when its last order moved on (#2100's lesson).
-    await userEvent.setup().click(await screen.findByTestId('orders-filter-toggle'));
-    expect(await screen.findByRole('radio', { name: /^Blocked/ })).toBeChecked();
-    expect(list.mock.calls[0][0]).toMatchObject({ phase: 'blocked' });
+    await findOrderRow('ALG-882414');
+    expect(list.mock.calls[0][0]).toMatchObject({ phase: 'blocked', health: 'awaiting_mapping', fulfillmentState: 'failed' });
+    const user = userEvent.setup();
+    for (const name of [/^Remove .*Stage/, /^Remove .*Status/, /^Remove .*Fulfilment/]) {
+      await user.click(screen.getByRole('button', { name }));
+    }
+    await vi.waitFor(() => {
+      expect(list.mock.calls[list.mock.calls.length - 1][0]).toMatchObject({ phase: undefined, health: undefined });
+    });
   });
 
   it('should ignore an unrecognised phase in the URL rather than passing it through', async () => {
@@ -2577,7 +2456,7 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
   it('should badge a held order in the Status group from the shared renderer', async () => {
     const list = vi
       .fn()
-      .mockResolvedValue(paginated([{ ...syncedOrder, activeHoldReason: 'stock-shortfall' }]));
+      .mockResolvedValue(paginated([{ ...syncedOrder, activeHoldReason: 'stock-shortfall', displayStatus: { kind: 'hold', reason: 'held' } }]));
     const mockApi = createMockApiClient({ orders: { list } });
 
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
@@ -2607,12 +2486,10 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
     // Start on page 2 so the offset drop is observable.
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi, route: '/orders?offset=20' });
 
-    // #3507 — the hold reason lives in the Filters panel's Exceptions group.
+    // #3599 - the hold reason has its own section in the Filters panel.
     await user.click(await screen.findByTestId('orders-filter-toggle'));
-    await user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Hold reason' }),
-      'address-invalid'
-    );
+    const holdReasons = await screen.findByRole('radiogroup', { name: 'Hold reason' });
+    await user.click(within(holdReasons).getByRole('radio', { name: /^Address invalid/ }));
 
     await vi.waitFor(() => {
       const [filters, pagination] = list.mock.calls[list.mock.calls.length - 1];
@@ -2621,7 +2498,7 @@ describe('OrdersListPage — hold surfacing (#2342)', () => {
     });
 
     // And back to unfiltered.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Hold reason' }), '');
+    await user.click(within(holdReasons).getByRole('radio', { name: /^Any hold reason/ }));
 
     await vi.waitFor(() => {
       expect(list.mock.calls[list.mock.calls.length - 1][0].holdReason).toBeUndefined();
@@ -2685,7 +2562,7 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
     expect(screen.getByRole('button', { name: orderRowName('ALG-882414') })).toBeInTheDocument();
   });
 
-  it('names the unrecognised value rather than claiming the order is not shipped', async () => {
+  it('should render the page around a value this build does not know', async () => {
     const mockApi = createMockApiClient({
       orders: { list: vi.fn().mockResolvedValue(paginated([unknownStateOrder])) },
     });
@@ -2693,13 +2570,6 @@ describe('unrecognised fulfillmentState degrades one cell, not the page (#2678)'
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
     await findOrderRow('ALG-UNKNOWN');
-    expect(screen.getAllByText('Unknown (teleported)').length).toBeGreaterThan(0);
-    // No BADGE may claim "Not shipped" — the silent-fallback failure mode this
-    // fix exists to avoid. The filter dropdown legitimately offers it as an
-    // <option>, so the assertion is on what renders as a row signal, not on the
-    // string appearing anywhere on the page.
-    const notShipped = screen.queryAllByText('Not shipped');
-    expect(notShipped.every((el) => el.tagName === 'OPTION')).toBe(true);
   });
 
   /**

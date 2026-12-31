@@ -134,12 +134,12 @@ export class ConnectionResponseDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Firm that owns the connection. `null`: nobody said yet, or it serves the whole install.',
+    description: 'Sales space that owns the connection. `null`: nobody said yet, or it serves the whole install.',
   })
-  firmId!: string | null;
+  salesSpaceId!: string | null;
 
-  @ApiProperty({ type: [String], description: 'Other firms that ship on this carrier contract' })
-  sharedWithFirmIds!: string[];
+  @ApiProperty({ type: [String], description: 'Other sales spaces that ship on this carrier contract' })
+  sharedWithSalesSpaceIds!: string[];
 
   @ApiProperty({
     type: Date,
@@ -190,8 +190,8 @@ export class ConnectionResponseDto {
     dto.defaultRateLimit = defaultRateLimit;
     dto.createdAt = connection.createdAt;
     dto.updatedAt = connection.updatedAt;
-    dto.firmId = connection.firmId ?? null;
-    dto.sharedWithFirmIds = [];
+    dto.salesSpaceId = connection.salesSpaceId ?? null;
+    dto.sharedWithSalesSpaceIds = [];
     dto.statusChangedAt = connection.statusChangedAt ?? null;
     if (warnings && warnings.length > 0) {
       dto.warnings = warnings;

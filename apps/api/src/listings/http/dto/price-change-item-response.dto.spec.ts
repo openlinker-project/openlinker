@@ -29,6 +29,7 @@ const baseItem: PriceChangeQueueItem = {
   isSteep: true,
   ruleSummary: { type: 'passthrough', percent: 0, rounding: 'none' },
   blockReason: null,
+  publishing: false,
   cause: null,
   needsRefresh: false,
   version: '2026-10-12T10:00:00.000Z',

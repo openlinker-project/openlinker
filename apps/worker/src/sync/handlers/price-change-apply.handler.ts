@@ -132,6 +132,7 @@ export class PriceChangeApplyHandler implements SyncJobHandler {
       currency: payload.currency,
       automatic: payload.automatic === true,
       episodeId: payload.episodeId,
+      claimedAt: payload.claimedAt,
       manualPriceOverride: payload.manualPriceOverride,
       resolvedByUserId: payload.resolvedByUserId,
       batchId: payload.batchId,

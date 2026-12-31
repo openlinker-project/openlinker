@@ -7,14 +7,13 @@
  *
  * @module apps/web/src/features/orders/api
  */
-// #2441 review S10 — the types-only sibling, never `order-lifecycle-phase.ts`:
-// that module imports `StatusBadgeTone`, which would have this wire-shape module
-// transitively naming a component module.
+import type { BuyerBlocklistEntry } from '../../customers';
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
 import type { PaymentMethod } from '../../../shared/types/payment-method.types';
 import type { PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
+import type { DisplayParcel, DisplayStatus, DisplayStatusKind, ShipmentStatus } from '../../shipments';
 import type { SalesDocumentOrderFacts, SalesDocumentRoutingTrace } from '../../sales-documents';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
@@ -157,6 +156,7 @@ export const SalesDocumentGateBlockReasonValues = [
   'tax-rate-conflict',
   'line-total-mismatch',
   'bundle-split-unknown',
+  'fraud-review-hold',
   'trigger-model-manual',
   'trigger-model-batched',
 ] as const;
@@ -175,8 +175,8 @@ export const SalesDocumentUnresolvedReasonValues = [
   'no-connection-declares-document-kind',
   // A rule names a connection that is disabled, gone, or can no longer issue.
   'routed-connection-unavailable',
-  'issuer-of-another-firm',
-  'source-without-firm',
+  'issuer-of-another-sales-space',
+  'source-without-sales-space',
   // #4507: no rule matched and the country's last row holds on purpose.
   'country-set-to-hold',
   // #4674: "we do not issue documents" was chosen for the account.
@@ -207,8 +207,8 @@ export const DestinationRoutingBlockReasonValues = [
   'kept-in-source-shop',
   'account-without-shop',
   'chosen-shop-unavailable',
-  'chosen-shop-other-firm',
-  'source-without-firm',
+  'chosen-shop-other-sales-space',
+  'source-without-sales-space',
 ] as const;
 export type DestinationRoutingBlockReasonValue =
   (typeof DestinationRoutingBlockReasonValues)[number];
@@ -586,6 +586,13 @@ export interface OrderMultipackHold {
   sku: string | null;
 }
 
+/** An order's newest outbound parcel, as much of it as the lists show (#4662). */
+export interface OrderParcel extends DisplayParcel {
+  shipmentId: string;
+  status: ShipmentStatus;
+  providerCode: string | null;
+}
+
 export interface OrderRecord {
   internalOrderId: string;
   customerId: string | null;
@@ -619,6 +626,10 @@ export interface OrderRecord {
    * older/absent payloads degrade gracefully (treated as `not-shipped`).
    */
   fulfillmentState?: FulfillmentRollupStateValue;
+  /** The status a row shows (#4661), decided by the API. Absent on an answer to a write. */
+  displayStatus?: DisplayStatus;
+  /** The order's newest outbound parcel; `null` without one, absent when it could not be read. */
+  parcel?: OrderParcel | null;
   /**
    * BE-owned ship-by SLA bucket (#1108). The list badge + filter both read this
    * (single source of truth); the FE only computes the live countdown from
@@ -1013,6 +1024,14 @@ export interface OrderOmsAttentionEntry {
   since?: string | null;
 }
 
+/** One blocklist entry a held order matched, as it was when the hold was placed (#3599). */
+export interface OrderHoldBlocklistHit
+  extends Omit<BuyerBlocklistEntry, 'id' | 'createdAt'> {
+  entryId: string;
+  /** ISO 8601. */
+  addedAt: string;
+}
+
 /**
  * One `order_holds` row (#2341). Every column is projected: all of it is
  * operator-facing audit data and none of it is a secret — `note` and
@@ -1033,6 +1052,8 @@ export interface OrderHold {
   releasedAt: string | null;
   releasedByUserId: string | null;
   releaseNote: string | null;
+  /** Why the buyer blocklist held the order (#3599). Absent on an older API. */
+  blocklistHits?: OrderHoldBlocklistHit[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1123,6 +1144,8 @@ export type OrderHealthValue = (typeof OrderHealthValues)[number];
  */
 export interface OrderHealthSummary {
   total: number;
+  /** Orders per status shown on the row (#4664). Absent on an older API. */
+  byOrderStatus?: Record<DisplayStatusKind, number>;
   sourceDeleted: number;
   awaitingMapping: number;
   needsAttention: number;
@@ -1206,6 +1229,8 @@ export interface OrderHealthSummary {
   giftNotAdded?: number;
   giftShopRejected?: number;
   dueWithin24h?: number;
+  /** Held orders per hold reason (#3599). Absent reason = none held for it. */
+  byHoldReason?: Partial<Record<string, number>>;
   /** Order count per source connection id, with the source scope itself removed. Absent id = no orders. */
   bySource?: Record<string, number>;
   /** "Needs a look" group totals - each a UNION, never the sum of its members' counts. */
@@ -1221,8 +1246,8 @@ export interface OrderAttentionSummary {
 }
 
 export interface OrderFilters {
-  /** Orders of every account of this firm. */
-  firmId?: string;
+  /** Orders of every account of this sales space. */
+  salesSpaceId?: string;
   sourceConnectionId?: string;
   syncStatus?: OrderSyncStatusValue;
   customerId?: string;
@@ -1346,6 +1371,8 @@ export interface OrderFilters {
   /** "Gift not added" / "Shop rejected the gift" filters (#3935). */
   giftNotAdded?: boolean;
   giftShopRejected?: boolean;
+  /** The status a row shows (#4666), `?orderStatus=`. */
+  orderStatus?: DisplayStatusKind;
   /** One tag id (#3532, D34), `?tag=`. Mutually exclusive with `untagged`. */
   tag?: string;
   /** "No tags" filter (#3532), `?untagged=`. Mutually exclusive with `tag`. */
@@ -1396,8 +1423,8 @@ export interface OrderPipelineSummary {
  * self-filtered. Mirrors `OrderHealthSummaryQueryDto` (BE).
  */
 export interface OrderHealthSummaryFilters {
-  /** Orders of every account of this firm. */
-  firmId?: string;
+  /** Orders of every account of this sales space. */
+  salesSpaceId?: string;
   sourceConnectionId?: string;
   customerId?: string;
   createdFrom?: string;
@@ -1618,6 +1645,7 @@ export const ORDER_EXPORT_COLUMN_IDS = [
   'skus',
   'packed',
   'fulfillmentState',
+  'orderStatus',
 ] as const;
 export type OrderExportColumnIdValue = (typeof ORDER_EXPORT_COLUMN_IDS)[number];
 
@@ -1636,6 +1664,7 @@ export const ORDER_EXPORT_DEFAULT_COLUMNS: readonly OrderExportColumnIdValue[] =
   'totalAmount',
   'itemCount',
   'recordStatus',
+  'orderStatus',
 ];
 
 /**

@@ -87,6 +87,11 @@ export interface ReleaseShowcaseStop {
   /** Value of the `data-tour` attribute the guided tour highlights. */
   target: string;
   /**
+   * The query the page opens with, for a page whose view lives in the address (`''` clears it).
+   * Left out, a stop on the same page keeps whatever the operator has open there.
+   */
+  search?: string;
+  /**
    * The screen that opens when the operator does what this stop asks (a row click): any path under
    * `pathPrefix`. The tour stays open there, highlights `target` and reads the stop's `followBody`.
    */

@@ -33,7 +33,7 @@
     "@openlinker/core": "workspace:*",
     "@openlinker/plugin-sdk": "workspace:*",
     "@openlinker/shared": "workspace:*",
-    "fast-xml-parser": "^5.3.3",
+    "fast-xml-parser": "^5.3.5",
     "pdfkit": "^0.20.2",
     "qrcode-generator": "^1.5.2"
   },

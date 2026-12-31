@@ -28,7 +28,10 @@
  *
  * @module apps/api/src/fiscalization/http
  */
-import { FIRM_SCOPE_SERVICE_TOKEN, IFirmScopeService } from '@openlinker/core/firms';
+import {
+  SALES_SPACE_SCOPE_SERVICE_TOKEN,
+  ISalesSpaceScopeService,
+} from '@openlinker/core/sales-spaces';
 import {
   Body,
   Controller,
@@ -147,8 +150,8 @@ export class FiscalizationController {
     private readonly orderBundleDocuments: IOrderBundleDocumentService,
     @Inject(SALES_DOCUMENT_SETTINGS_SERVICE_TOKEN)
     private readonly salesDocumentSettings: ISalesDocumentSettingsService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService
   ) {}
 
   /**
@@ -296,7 +299,7 @@ export class FiscalizationController {
       );
     }
 
-    await this.firmScope.assertMayWorkTogether(record.sourceConnectionId, dto.connectionId);
+    await this.salesSpaceScope.assertMayWorkTogether(record.sourceConnectionId, dto.connectionId);
     const order = this.rehydrateOrder(record.internalOrderId, record);
 
     let command: RegisterTransactionCommand;

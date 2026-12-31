@@ -354,6 +354,7 @@ interface ApiRequest {
 function buildQuery(filters?: ReturnFilters, pagination?: ReturnPagination): string {
   const params = new URLSearchParams();
   if (filters?.sourceConnectionId) params.set('sourceConnectionId', filters.sourceConnectionId);
+  if (filters?.salesSpaceId) params.set('salesSpaceId', filters.salesSpaceId);
   if (filters?.bucket) params.set('bucket', filters.bucket);
   if (filters?.internalOrderId) params.set('internalOrderId', filters.internalOrderId);
   if (filters?.createdFrom) params.set('createdFrom', filters.createdFrom);

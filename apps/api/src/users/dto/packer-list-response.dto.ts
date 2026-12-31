@@ -60,6 +60,13 @@ export class PackerSummaryDto {
   })
   stationLabel!: string | null;
 
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description: 'The sales spaces they may pack for (#4667); null is all of them.',
+  })
+  packSalesSpaceIds!: string[] | null;
+
   static fromDomain(user: User, now: Date = new Date()): PackerSummaryDto {
     const dto = new PackerSummaryDto();
     dto.id = user.id;
@@ -67,6 +74,7 @@ export class PackerSummaryDto {
     dto.displayName = user.displayName;
     dto.online = isPackerOnline(user.lastActiveAt, now);
     dto.stationLabel = user.packStationLabel;
+    dto.packSalesSpaceIds = user.packSalesSpaceIds === null ? null : [...user.packSalesSpaceIds];
     return dto;
   }
 }

@@ -10,11 +10,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveFulfillment,
-  deriveHealthLevel,
   deriveOrderHealth,
   fulfillmentBadge,
   fulfillmentLabel,
-  healthLabel,
   rollupSyncStatus,
   slaBadge,
   syncCellLabel,
@@ -169,60 +167,6 @@ describe('rollupSyncStatus', () => {
   });
 });
 
-describe('deriveHealthLevel + healthLabel', () => {
-  it('returns unknown for no destinations', () => {
-    const level = deriveHealthLevel(rollupSyncStatus([]));
-    expect(level).toBe('unknown');
-    expect(healthLabel(level)).toBe('No destinations');
-  });
-
-  it('prioritises attention when any destination failed', () => {
-    const level = deriveHealthLevel(
-      rollupSyncStatus([status({ status: 'failed' }), status({ status: 'synced' })])
-    );
-    expect(level).toBe('attention');
-    expect(healthLabel(level)).toBe('Needs attention');
-  });
-
-  it('reports pending when nothing failed but some are in flight', () => {
-    expect(deriveHealthLevel(rollupSyncStatus([status({ status: 'syncing' })]))).toBe('pending');
-  });
-
-  it('does not read a skipped_cancelled destination as pending or attention', () => {
-    expect(deriveHealthLevel(rollupSyncStatus([status({ status: 'skipped_cancelled' })]))).toBe(
-      'healthy'
-    );
-  });
-
-  // #4455 — an order no destination applies to went nowhere: never "Synced".
-  it('reports not_applicable when every destination lacks the order products', () => {
-    const level = deriveHealthLevel(rollupSyncStatus([status({ status: 'skipped_unmapped' })]));
-    expect(level).toBe('not_applicable');
-    expect(healthLabel(level)).toBe('Not applicable');
-  });
-
-  it('stays healthy when one destination synced and another does not apply', () => {
-    const rollup = rollupSyncStatus([
-      status({ status: 'synced' }),
-      status({ status: 'skipped_unmapped', destinationConnectionId: 'dest-2' }),
-    ]);
-    expect(deriveHealthLevel(rollup)).toBe('healthy');
-    expect(syncCellLabel(rollup)).toBe('1 of 2 synced (1 skipped)');
-  });
-
-  it('labels the sync cell Not applicable when no destination applies', () => {
-    expect(syncCellLabel(rollupSyncStatus([status({ status: 'skipped_unmapped' })]))).toBe(
-      'Not applicable'
-    );
-  });
-
-  it('reports healthy when all synced', () => {
-    const level = deriveHealthLevel(rollupSyncStatus([status({ status: 'synced' })]));
-    expect(level).toBe('healthy');
-    expect(healthLabel(level)).toBe('Synced');
-  });
-});
-
 describe('deriveOrderHealth for an order OpenLinker handles itself (#3482)', () => {
   const handled = { stage: 'packed' as const, workCount: 1, assignment: 'single' as const, assignedToUserId: null };
   const base = { recordStatus: 'ready', syncStatus: [] } as unknown as Parameters<typeof deriveOrderHealth>[0];
@@ -300,18 +244,6 @@ describe('syncCellLabel', () => {
         workCount: 1,
       })
     ).toBe('1 of 1 synced');
-  });
-});
-
-describe('healthLabel for an order OpenLinker handles itself (#3482)', () => {
-  it('should not say "No destinations" when the order has live work', () => {
-    expect(healthLabel('unknown', { stage: 'packed', workCount: 1 })).toBe('In OpenLinker');
-  });
-  it('should keep "No destinations" for an order with no work', () => {
-    expect(healthLabel('unknown')).toBe('No destinations');
-  });
-  it('should not touch any other level', () => {
-    expect(healthLabel('healthy', { stage: 'packed', workCount: 1 })).toBe('Synced');
   });
 });
 

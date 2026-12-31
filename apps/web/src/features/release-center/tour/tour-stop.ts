@@ -15,6 +15,8 @@ import type { TourStepInput } from './tour-context';
 export interface TourStop {
   path: string;
   target: string;
+  /** The query the page opens with; undefined leaves the one it has. */
+  search?: string;
   /** The page a link in the step leads to, and what to highlight there. */
   follow?: { path: string; targets: readonly string[]; prefix?: boolean };
 }
@@ -27,6 +29,7 @@ export function resolveTourStop(step: TourStepInput): TourStop | null {
       ? {
           path: generatePath(`/${stop.routePattern}`),
           target: stop.target,
+          search: stop.search,
           follow: stop.follow ? { path: `/${stop.follow.pathPrefix}`, targets: [stop.follow.target], prefix: true } : undefined,
         }
       : null;

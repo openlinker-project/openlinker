@@ -205,6 +205,10 @@ export const DEFAULT_UI_LABELS = {
   "sidePanel": {
     "close": "Close"
   },
+  "wordBadge": {
+    "details": "{status} - details",
+    "showDetails": "Status: {status}. Show details"
+  },
   "structuredErrors": {
     "copied": "copied",
     "copiedPath": "Copied {path}",

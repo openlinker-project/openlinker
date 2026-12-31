@@ -27,6 +27,7 @@
  * @implements {IOrderHoldService}
  */
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import type { BuyerBlocklistHit } from '@openlinker/core/customers';
 import type { HoldReason, OmsLifecycleFact } from '@openlinker/core/order-lifecycle';
 import {
   shipmentDispatchLockKey,
@@ -40,6 +41,7 @@ import {
 import { Logger } from '@openlinker/shared/logging';
 import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
 import { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
+import { BUYER_BLOCKLIST_HOLD_SERVICE } from '../../domain/types/order-hold.types';
 import { ORDER_CANCELLED_HOLD_RELEASE_NOTE } from '../../domain/types/order-cancel.types';
 import type { OrderHold } from '../../domain/entities/order-hold.entity';
 import { HoldReleaseNotPermittedError } from '../../domain/exceptions/hold-release-not-permitted.error';
@@ -108,6 +110,7 @@ export class OrderHoldService implements IOrderHoldService {
       note: normalizeNote(request.note),
       placedBy: request.placedBy,
       placedAt: new Date(),
+      ...(request.blocklistHits ? { blocklistHits: request.blocklistHits } : {}),
     });
 
     await this.projectActiveHoldReason(hold.internalOrderId, hold.reason);
@@ -128,6 +131,13 @@ export class OrderHoldService implements IOrderHoldService {
       },
       dispatchInFlight
     );
+  }
+
+  async attachBlocklistHits(
+    internalOrderId: string,
+    hits: readonly BuyerBlocklistHit[]
+  ): Promise<boolean> {
+    return this.holds.attachBlocklistHits(internalOrderId, hits);
   }
 
   async release(request: ReleaseHoldRequest): Promise<OrderHoldTransition> {
@@ -223,7 +233,10 @@ export class OrderHoldService implements IOrderHoldService {
     request: ReleaseHoldRequest,
     note: string | null
   ): void {
-    const placedByService = hold.placedByService;
+    // #3597: a hold with blocklist hits is the blocklist's to answer for, whoever
+    // placed it, so no automation can release it and a person says why.
+    const placedByService =
+      hold.blocklistHits.length > 0 ? BUYER_BLOCKLIST_HOLD_SERVICE : hold.placedByService;
 
     if (request.releasedBy.kind === 'system') {
       // The system actor exists for ONE act: closing a hold because the order

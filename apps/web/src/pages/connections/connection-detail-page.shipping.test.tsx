@@ -7,7 +7,8 @@
  */
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import type { ReactElement } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type { RoutingRule } from '../../features/mappings';
@@ -288,13 +289,20 @@ describe('OMS setup return link', () => {
     );
   });
 
-  it('keeps the plain back link on the new-connection picker otherwise', () => {
-    renderWithProviders(<NewConnectionPage />, { route: '/connections/new' });
-
-    expect(screen.queryByRole('link', { name: /Back to OMS setup/ })).toBeNull();
-    expect(screen.getByRole('link', { name: /^InPost - shipping labels/ })).toHaveAttribute(
-      'href',
-      '/connections/new/inpost'
+  it('leads to adding on the connections page when the picker is opened otherwise', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/connections/new" element={<NewConnectionPage />} />
+        <Route path="/connections" element={<Address />} />
+      </Routes>,
+      { route: '/connections/new' }
     );
+
+    expect(await screen.findByText('/connections?add=all')).toBeInTheDocument();
   });
 });
+
+function Address(): ReactElement {
+  const { pathname, search } = useLocation();
+  return <p>{pathname + search}</p>;
+}

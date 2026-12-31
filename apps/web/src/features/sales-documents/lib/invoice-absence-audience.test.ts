@@ -16,6 +16,11 @@ describe('resolveInvoiceAbsenceAudience', () => {
     expect(resolveInvoiceAbsenceAudience('trigger-model-batched')).toBe('waiting-for-batch');
   });
 
+  // #3597: the office sees it under the "On hold" filter.
+  it('should say the office knows about an order held for a fraud review', () => {
+    expect(resolveInvoiceAbsenceAudience('fraud-review-hold')).toBe('on-office-list');
+  });
+
   it('should say nobody is told for no reason or an unknown one', () => {
     expect(resolveInvoiceAbsenceAudience(null)).toBe('nobody-told');
     expect(resolveInvoiceAbsenceAudience('from-a-newer-backend')).toBe('nobody-told');

@@ -24,8 +24,8 @@
  * renders as the static face whatever the host asked for (#4340): no link, no
  * slide-out, nothing focusable. Decided here once so no host can forget it.
  *
- * The dot carries the colour of the firm the connection belongs to (#4667), and
- * the firm's name slides up from behind the chip. A touch screen has no hover, so
+ * The dot carries the colour of the sales space the connection belongs to (#4667), and
+ * the sales space's name slides up from behind the chip. A touch screen has no hover, so
  * there the first tap slides the names out and the second one follows the link.
  *
  * @module features/connections/components
@@ -44,7 +44,7 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { resolveSessionSurface } from '../../../shared/auth/session-surface';
 import { SessionContext } from '../../../shared/auth/session-provider';
-import { useFirmTag } from '../lib/firm-tags';
+import { useSalesSpaceTag } from '../lib/sales-space-tags';
 import { resolveConnectionLinkTarget } from '../lib/connection-link-target';
 
 export interface ConnectionChipChannel {
@@ -142,7 +142,7 @@ export function ConnectionChip({
   floatReveal = false,
 }: ConnectionChipProps): ReactElement {
   const copy = useMessages('connections').connectionChip;
-  const firm = useFirmTag(connectionId);
+  const salesSpace = useSalesSpaceTag(connectionId);
   const [names, setNames] = useState<'shut' | 'beside' | 'below'>('shut');
   const touched = useRef(false);
   const root = useRef<HTMLAnchorElement>(null);
@@ -202,7 +202,7 @@ export function ConnectionChip({
     staticFace && !expanded ? 'connection-chip--static' : null,
     expanded && nameFirst ? 'connection-chip--expanded' : null,
     floatReveal ? 'connection-chip--float' : null,
-    firm ? 'connection-chip--firm' : null,
+    salesSpace ? 'connection-chip--sales-space' : null,
     names !== 'shut' ? 'is-open' : null,
     names === 'below' ? 'is-below' : null,
     className,
@@ -272,9 +272,9 @@ export function ConnectionChip({
     return (
       <span
         className={classes}
-        style={firm?.style}
+        style={salesSpace?.style}
         data-channel={channel.platformType ?? undefined}
-        title={firm && title ? interpolate(copy.titleWithFirm, { title, firm: firm.name }) : title}
+        title={salesSpace && title ? interpolate(copy.titleWithSalesSpace, { title, salesSpace: salesSpace.name }) : title}
       >
         {body}
       </span>
@@ -282,7 +282,7 @@ export function ConnectionChip({
   }
 
   const onTap = (event: MouseEvent): void => {
-    if (firm && hasReveal && touched.current && names === 'shut') {
+    if (salesSpace && hasReveal && touched.current && names === 'shut') {
       event.preventDefault();
       event.stopPropagation();
       const reveal = root.current?.querySelector('.connection-chip__reveal');
@@ -292,7 +292,7 @@ export function ConnectionChip({
     }
     onNavigate?.();
   };
-  const spokenName = firm ? `${firm.name}, ${nameText}` : nameText;
+  const spokenName = salesSpace ? `${salesSpace.name}, ${nameText}` : nameText;
 
   return (
     <Link
@@ -303,7 +303,7 @@ export function ConnectionChip({
       }}
       onClick={onTap}
       className={classes}
-      style={firm?.style}
+      style={salesSpace?.style}
       data-channel={channel.platformType ?? undefined}
       title={nativeTitle}
       onPointerEnter={floatReveal ? onFloatEnter : undefined}
@@ -316,9 +316,9 @@ export function ConnectionChip({
         (label ? interpolate(copy.ariaLabel, { name: spokenName, platform: label }) : undefined)
       }
     >
-      {firm && hasReveal && (
+      {salesSpace && hasReveal && (
         <span className="connection-chip__tab" aria-hidden="true">
-          <span>{firm.name}</span>
+          <span>{salesSpace.name}</span>
         </span>
       )}
       {body}
