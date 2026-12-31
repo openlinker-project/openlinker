@@ -19,18 +19,20 @@ import type { Shipment } from '../api/shipments.types';
  * pre-sorted most-recent-first by the API.
  */
 export function pickActiveShipment(items: readonly Shipment[] | null): Shipment | null {
-  if (!items || items.length === 0) return null;
+  // A return label brings goods back; it is never the order's own parcel (#4661).
+  const outbound = (items ?? []).filter((s) => s.direction !== 'return');
+  if (outbound.length === 0) return null;
   // #4467: a label a replacement took over from stays at the carrier but is not
   // the order's active label any more. A second parcel is never the order's
   // label while the one the sales channel knows is live: its card (Mark
   // dispatched, cancel) is the one that tells the channel. Mirrors the
   // backend's `findActiveByOrderId`.
-  const live = items.filter(
+  const live = outbound.filter(
     (s) =>
       !s.supersededAt &&
       s.status !== 'delivered' &&
       s.status !== 'failed' &&
       s.status !== 'cancelled',
   );
-  return live.find((s) => s.labelReason !== 'second-parcel') ?? live[0] ?? items[0];
+  return live.find((s) => s.labelReason !== 'second-parcel') ?? live[0] ?? outbound[0];
 }

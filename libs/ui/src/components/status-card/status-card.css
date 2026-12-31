@@ -228,3 +228,46 @@
   background: var(--bg-surface-muted);
   color: var(--text-secondary);
 }
+.status-card--panel .status-card__ico--warn {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  --settings-glyph-accent: var(--status-warning);
+}
+.status-card__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.status-card__text :is(h3, p) {
+  line-height: inherit;
+}
+.status-card__text p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+/* A body of rows that run edge to edge: the head keeps the padding. */
+.status-card--flush {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.status-card--flush .status-card__head {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.status-card--flush .status-card__ico {
+  width: 40px;
+  height: 40px;
+}
+@media (max-width: 700px) {
+  .status-card--flush .status-card__head {
+    padding: var(--space-4);
+  }
+  /* The text takes the rest of the first line, so the actions drop below it. */
+  .status-card--flush .status-card__text {
+    flex-basis: calc(100% - 40px - var(--space-3));
+  }
+}

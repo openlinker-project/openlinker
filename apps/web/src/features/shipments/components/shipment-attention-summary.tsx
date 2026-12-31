@@ -18,13 +18,13 @@ import { Link } from 'react-router-dom';
 import { useMessages, usePlural } from '../../../shared/i18n';
 import { AttentionSummary, type AttentionGroup } from '../../../shared/ui/attention-summary';
 import { Button } from '@openlinker/ui';
-import type { ShipmentStatus, ShipmentSummary } from '../api/shipments.types';
+import type { ShipmentView, ShipmentSummary } from '../api/shipments.types';
 
 export interface ShipmentAttentionSummaryProps {
   summary: ShipmentSummary | undefined;
-  status: ShipmentStatus | undefined;
+  status: ShipmentView | undefined;
   waybillRelayStuck: boolean;
-  onStatusChange: (status: ShipmentStatus | null) => void;
+  onStatusChange: (status: ShipmentView | null) => void;
   onRelayChange: (on: boolean) => void;
   /** Shows only failed shipments on one connection. */
   onShowCause: (connectionId: string) => void;
@@ -48,11 +48,11 @@ export function ShipmentAttentionSummary({
 }: ShipmentAttentionSummaryProps): ReactElement {
   const copy = useMessages('shipments').shipmentsPage.attention;
   const plural = usePlural();
-  const failed = summary?.byStatus.failed;
-  const drafts = summary?.byStatus.draft;
-  const ready = summary?.byStatus.generated;
+  const failed = summary?.byView.failed;
+  const drafts = summary?.byView.draft;
+  const ready = summary?.byView.generated;
   const causes = canSeeCauses ? (summary?.failedCauseGroups ?? []) : [];
-  const toggleStatus = (next: ShipmentStatus) => (): void => {
+  const toggleStatus = (next: ShipmentView) => (): void => {
     onStatusChange(status === next ? null : next);
   };
 

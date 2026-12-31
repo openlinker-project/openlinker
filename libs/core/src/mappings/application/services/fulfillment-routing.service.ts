@@ -16,10 +16,10 @@
  */
 
 import {
-  FIRM_SCOPE_SERVICE_TOKEN,
-  IFirmScopeService,
-  type FirmScope,
-} from '@openlinker/core/firms';
+  SALES_SPACE_SCOPE_SERVICE_TOKEN,
+  ISalesSpaceScopeService,
+  type SalesSpaceScope,
+} from '@openlinker/core/sales-spaces';
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -89,8 +89,8 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     private readonly integrations: IIntegrationsService,
     @Inject(CONNECTION_PORT_TOKEN)
     private readonly connectionPort: ConnectionPort,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
   ) {}
 
   getRulesOf(sourceConnectionIds: readonly string[]): Promise<FulfillmentRoutingRule[]> {
@@ -115,7 +115,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     // Metadata-only enumeration: `getAdapter` is a metadata-only lookup (no
     // adapter instance is constructed), so listing candidates can't fail on a
     // connection whose adapter wouldn't construct (e.g. missing credentials).
-    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    const scope = await this.salesSpaceScope.forConnection(sourceConnectionId);
     const connections = (await this.connectionPort.list({ status: 'active' })).filter((connection) =>
       scope.allows(connection),
     );
@@ -197,7 +197,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
 
   /**
    * Batched counterpart to {@link resolve} (#1791): the rules, the
-   * firms and the active connections are read once for the whole page. Returns
+   * sales spaces and the active connections are read once for the whole page. Returns
    * resolutions in the same order as `queries`, one-to-one.
    *
    * Per order: the rule for its exact delivery method, then the account's own
@@ -218,7 +218,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     const [rules, active, scopes] = await Promise.all([
       this.repository.findBySourceConnectionIds(connectionIds),
       this.loadActiveConnections(),
-      this.firmScope.forConnections(connectionIds),
+      this.salesSpaceScope.forConnections(connectionIds),
     ]);
 
     return queries.map((query) => {
@@ -269,14 +269,14 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       'processorKind' | 'processorConnectionId' | 'parcelProfile' | 'providerServiceId'
     >,
     active: ReadonlyMap<string, Connection>,
-    scope: FirmScope | undefined,
+    scope: SalesSpaceScope | undefined,
   ): FulfillmentRoutingResolution {
     const processor = active.get(rule.processorConnectionId);
     return {
       processorKind: rule.processorKind,
       processorConnectionId: rule.processorConnectionId,
       source: 'rule',
-      // A carrier moved to another firm is as good as switched off here.
+      // A carrier moved to another sales space is as good as switched off here.
       processorAvailable: processor !== undefined && (scope?.allows(processor) ?? true),
       parcelProfile: rule.parcelProfile,
       providerServiceId: rule.providerServiceId,
@@ -313,7 +313,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
   ): Promise<void> {
     const { processorKind, processorConnectionId } = item;
     const { metadata } = await this.integrations.getAdapter(processorConnectionId);
-    await this.firmScope.assertMayWorkTogether(sourceConnectionId, processorConnectionId);
+    await this.salesSpaceScope.assertMayWorkTogether(sourceConnectionId, processorConnectionId);
     const { compatible, reason } = this.evaluateCompatibility(
       processorKind,
       sourceConnectionId,

@@ -12,8 +12,8 @@
  *
  * @module apps/api/src/fiscalization/http
  */
-import { FIRM_SCOPE_SERVICE_TOKEN } from '@openlinker/core/firms';
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import { SALES_SPACE_SCOPE_SERVICE_TOKEN } from '@openlinker/core/sales-spaces';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import { SALES_DOCUMENT_SETTINGS_SERVICE_TOKEN } from '@openlinker/core/sales-documents';
 import { CONNECTION_PORT_TOKEN } from '@openlinker/core/identifier-mapping';
 import { Test } from '@nestjs/testing';
@@ -163,7 +163,7 @@ describe('FiscalizationController', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [FiscalizationController],
       providers: [
-        { provide: FIRM_SCOPE_SERVICE_TOKEN, useValue: singleFirmScopeService() },
+        { provide: SALES_SPACE_SCOPE_SERVICE_TOKEN, useValue: singleSalesSpaceScopeService() },
         { provide: FISCAL_REGISTRATION_SERVICE_TOKEN, useValue: service },
         { provide: ORDER_RECORD_SERVICE_TOKEN, useValue: orders },
         {

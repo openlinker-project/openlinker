@@ -15,6 +15,24 @@ import type { ShipmentDirection } from './shipment-direction.types';
 import type { ShipmentStatus } from './shipment-status.types';
 import type { ShippingMethod } from './shipping-method.types';
 
+/**
+ * The views of the shipments list (#4664). Every shipment is in exactly one,
+ * and the view follows its status badge: `todo` is `draft` (no label yet) or
+ * `generated` (has one), `sent` is `dispatched` or `in-transit`, `hold` is
+ * `held`, `bad` is `failed`.
+ */
+export const ShipmentViewValues = [
+  'held',
+  'failed',
+  'dispatched',
+  'in-transit',
+  'delivered',
+  'cancelled',
+  'draft',
+  'generated',
+] as const;
+export type ShipmentView = (typeof ShipmentViewValues)[number];
+
 export interface ShipmentFilters {
   /** Internal order id (`ol_order_*`). */
   orderId?: string;
@@ -26,6 +44,8 @@ export interface ShipmentFilters {
    * not "non-terminal", so a future status addition is a deliberate edit.
    */
   statuses?: readonly ShipmentStatus[];
+  /** Only shipments in one of these list views. Unlike `status`, a view also reads the order. */
+  views?: readonly ShipmentView[];
   /**
    * Direction discriminator (#2373). **Optional here, unlike the required
    * argument on `findByOrderId` / `findActiveByOrderId` /
@@ -59,8 +79,8 @@ export interface ShipmentFilters {
   hasProviderShipmentId?: boolean;
   /**
    * `true` -> only parcels still waiting for "Przekaż kurierowi" (#831):
-   * outbound, carrier-issued, `generated` or `dispatched`, not replaced, and
-   * not yet in any courier handover. The same rule `CourierHandoverService`
+   * outbound, carrier-issued, `generated` or `dispatched`, not replaced, not
+   * stopped by its order (#4664), and not yet in any courier handover. The same rule `CourierHandoverService`
    * checks per parcel; this is its list form.
    */
   awaitingHandover?: boolean;
@@ -117,13 +137,15 @@ export interface ShipmentSummary {
   /** Every shipment matching the filters, status removed. */
   total: number;
   byStatus: Record<ShipmentStatus, number>;
+  /** Per list view, view and status removed. They add up to `total`. */
+  byView: Record<ShipmentView, number>;
   byProcessor: { omp: number; carrier: number };
   byMethod: Record<ShippingMethod, number>;
   /** Count per shipping-provider connection id, connection filter removed. */
   byConnection: Record<string, number>;
   /** Shipments whose tracking never reached the channel (relay failing past the alert threshold). */
   waybillRelayStuck: number;
-  /** Labels still to buy: drafts and generated shipments that are not marketplace-fulfilled. */
+  /** Outbound parcels to send: status `todo`, not marketplace-fulfilled. A held one is not counted. */
   toSend: number;
   /** Up to five shared causes among failed shipments, across all pages, largest first. */
   failedCauseGroups: ShipmentFailedCauseGroup[];

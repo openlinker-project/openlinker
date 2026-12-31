@@ -1,5 +1,5 @@
 /**
- * The firms page on `/connections` (#4682).
+ * The sales spaces page on `/connections` (#4682).
  *
  * A config of its own because it needs no stack: it starts the web app itself
  * and every API answer comes from `src/support/connections-stub.ts`. Runs from a

@@ -30,6 +30,8 @@ export interface PricingSyncSourceEntry {
 }
 
 export interface ConnectionPricingSyncView {
+  /** `null` when neither the connection nor its adapter states one. */
+  currency: string | null;
   default: PricingSyncSetting;
   sources: PricingSyncSourceEntry[];
 }

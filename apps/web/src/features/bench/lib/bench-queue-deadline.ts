@@ -12,6 +12,8 @@
  *
  * @module apps/web/src/features/bench/lib
  */
+import { getBcp47Locale, getLocale } from '../../../shared/i18n';
+
 export type QueueTone = 'late' | 'soon' | 'calm' | 'none';
 
 /** 0 overdue, 1 today, 2 later today, 3 tomorrow or beyond, 4 no deadline. */
@@ -27,6 +29,8 @@ export type QueueRelative =
 export interface QueueDeadline {
   /** Local `HH:MM`, or `''` with no deadline. */
   readonly time: string;
+  /** What to print: the time, or the day once that day is over. `''` with no deadline. */
+  readonly at: string;
   readonly tone: QueueTone;
   readonly bucket: QueueBucket;
   readonly relative: QueueRelative;
@@ -55,6 +59,7 @@ export function describeQueueDeadline(
 ): QueueDeadline {
   const none: QueueDeadline = {
     time: '',
+    at: '',
     tone: 'none',
     bucket: 4,
     relative: { kind: 'none' },
@@ -72,6 +77,10 @@ export function describeQueueDeadline(
     const minutes = Math.max(1, Math.round(-diff / MINUTE_MS));
     return {
       time,
+      at:
+        startOfDay(due) === startOfDay(now)
+          ? time
+          : due.toLocaleDateString(getBcp47Locale(getLocale()), { day: 'numeric', month: 'short' }),
       tone: 'late',
       bucket: 0,
       relative: { kind: 'late', hours: Math.floor(minutes / 60), minutes: minutes % 60 },
@@ -83,6 +92,7 @@ export function describeQueueDeadline(
   if (dayDelta >= 2) {
     return {
       time,
+      at: time,
       tone: 'calm',
       bucket: 3,
       relative: { kind: 'date', date: due },
@@ -90,12 +100,13 @@ export function describeQueueDeadline(
     };
   }
   if (dayDelta === 1) {
-    return { time, tone: 'calm', bucket: 3, relative: { kind: 'tomorrow' }, sortKey: dueMs };
+    return { time, at: time, tone: 'calm', bucket: 3, relative: { kind: 'tomorrow' }, sortKey: dueMs };
   }
 
   const minutes = Math.round(diff / MINUTE_MS);
   return {
     time,
+    at: time,
     tone: diff <= HOUR_MS ? 'soon' : 'calm',
     bucket: due.getHours() < handoverHour || (due.getHours() === handoverHour && due.getMinutes() === 0) ? 1 : 2,
     relative: { kind: 'in', hours: Math.floor(minutes / 60), minutes: minutes % 60 },

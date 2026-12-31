@@ -10,7 +10,7 @@
  *
  * @module apps/api/src/integrations
  */
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import {
   IntegrationsModule as CoreIntegrationsModule,
@@ -73,7 +73,7 @@ import { DEMO_MODE_SERVICE_TOKEN } from '../auth/demo-mode.service.interface';
     CoreListingsModule, // #2084 taxonomy bootstrap on connection create/enable
     CoreInventoryModule, // #2407 routing enablement guard reads the location count
     IdentifierMappingModule,
-    FirmsModule, // #4670 a new connection gets its firm
+    SalesSpacesModule, // #4670 a new connection gets its sales space
     // #4674 the choices of an account: carriers, documents, waiting orders
     MappingsModule,
     SalesDocumentsModule,

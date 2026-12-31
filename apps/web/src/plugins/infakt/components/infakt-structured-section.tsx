@@ -256,33 +256,35 @@ export function InfaktStructuredSection({
       ) : bankAccountsQuery.isError ? (
         <p className="muted-text">{copy.bankAccount.checkFailed}</p>
       ) : bankAccountsQuery.data && bankAccountsQuery.data.length > 0 ? (
-        <FormField
-          label={copy.bankAccount.label}
-          name="infaktBankAccount"
-          description={
-            bankAccount && !bankAccountsQuery.data.some((a) => a.id === bankAccount.id)
-              ? interpolate(copy.bankAccount.stale, { number: bankAccount.accountNumber })
-              : undefined
-          }
-        >
-          <Select
-            value={bankAccount ? bankAccount.id : ''}
-            onChange={(event) => onBankAccountChange(event.target.value)}
-            disabled={!configIsParseable || bankAccountPickPending}
+        <div data-tour="infakt-bank-account">
+          <FormField
+            label={copy.bankAccount.label}
+            name="infaktBankAccount"
+            description={
+              bankAccount && !bankAccountsQuery.data.some((a) => a.id === bankAccount.id)
+                ? interpolate(copy.bankAccount.stale, { number: bankAccount.accountNumber })
+                : undefined
+            }
           >
-            <option value="" disabled>
-              {copy.bankAccount.placeholder}
-            </option>
-            {bankAccountsQuery.data.map((account) => (
-              <option key={account.id} value={account.id}>
-                {interpolate(
-                  account.isDefault ? copy.bankAccount.optionDefault : copy.bankAccount.option,
-                  { bank: account.bankName, number: account.accountNumber }
-                )}
+            <Select
+              value={bankAccount ? bankAccount.id : ''}
+              onChange={(event) => onBankAccountChange(event.target.value)}
+              disabled={!configIsParseable || bankAccountPickPending}
+            >
+              <option value="" disabled>
+                {copy.bankAccount.placeholder}
               </option>
-            ))}
-          </Select>
-        </FormField>
+              {bankAccountsQuery.data.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {interpolate(
+                    account.isDefault ? copy.bankAccount.optionDefault : copy.bankAccount.option,
+                    { bank: account.bankName, number: account.accountNumber }
+                  )}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
       ) : isTransfer ? (
         <p className="muted-text">
           {renderRich(copy.bankAccount.none, {

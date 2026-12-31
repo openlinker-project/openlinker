@@ -10,14 +10,16 @@
  *     buy a second label;
  *   - `FurgonetkaConfigException` and `FurgonetkaCompanyMismatchException` -
  *     the connection settings must change first;
+ *   - `FurgonetkaUnauthorizedException` - the tokens were refused, and only
+ *     authorizing the connection again fixes that. The job runner asks the
+ *     auth-failure classifier, which leads to `needs_reauth`, only about an
+ *     error that is terminal here;
  *   - `FurgonetkaApiException` with a 4xx other than 408 / 429 - a validation
  *     refusal, an unknown package, terms not accepted (409).
  *
  * Deferred, penalty-free: 429 and 503, for the `Retry-After` the answer named.
  *
- * Left retryable: network failures, 5xx on idempotent calls, and
- * `FurgonetkaUnauthorizedException`, which the auth-failure classifier turns
- * into `needs_reauth` (answering it here would pre-empt that path).
+ * Left retryable: network failures and 5xx on idempotent calls.
  *
  * The registry asks every classifier about every failure, so only
  * Furgonetka's own exceptions are recognised, down a short `cause` chain.
@@ -30,13 +32,14 @@ import { FurgonetkaAmbiguousWriteException } from '../../domain/exceptions/furgo
 import { FurgonetkaApiException } from '../../domain/exceptions/furgonetka-api.exception';
 import { FurgonetkaCompanyMismatchException } from '../../domain/exceptions/furgonetka-company-mismatch.exception';
 import { FurgonetkaConfigException } from '../../domain/exceptions/furgonetka-config.exception';
+import { FurgonetkaUnauthorizedException } from '../../domain/exceptions/furgonetka-unauthorized.exception';
+import { firstInCauseChain } from '../../domain/policies/furgonetka-cause-chain.policy';
 
 const RETRYABLE_CLIENT_ERRORS: ReadonlySet<number> = new Set([408, 429]);
 const RATE_LIMIT_DEFERRAL_SECONDS = 60;
 const UNAVAILABLE_DEFERRAL_SECONDS = 300;
 /** A server-supplied wait is honoured but bounded, so one odd header cannot park a job for hours. */
 const MAX_RETRY_AFTER_SECONDS = 600;
-const MAX_CAUSE_DEPTH = 5;
 
 export class FurgonetkaRetryClassifierAdapter implements RetryClassifierPort {
   isNonRetryable(cause: unknown): boolean {
@@ -48,26 +51,12 @@ export class FurgonetkaRetryClassifierAdapter implements RetryClassifierPort {
   }
 }
 
-function firstInCauseChain<T>(cause: unknown, pick: (error: unknown) => T | null): T | null {
-  let current: unknown = cause;
-  for (let depth = 0; depth <= MAX_CAUSE_DEPTH; depth += 1) {
-    const answer = pick(current);
-    if (answer !== null) {
-      return answer;
-    }
-    if (!(current instanceof Error)) {
-      return null;
-    }
-    current = current.cause;
-  }
-  return null;
-}
-
 function terminalityOf(cause: unknown): boolean | null {
   if (
     cause instanceof FurgonetkaAmbiguousWriteException ||
     cause instanceof FurgonetkaConfigException ||
-    cause instanceof FurgonetkaCompanyMismatchException
+    cause instanceof FurgonetkaCompanyMismatchException ||
+    cause instanceof FurgonetkaUnauthorizedException
   ) {
     return true;
   }

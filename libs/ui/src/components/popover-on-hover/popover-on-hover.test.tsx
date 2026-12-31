@@ -68,7 +68,10 @@ describe('PopoverOnHover', () => {
     const trigger = screen.getByRole('button', { name: 'trigger' });
     fireEvent.pointerEnter(trigger, { pointerType: 'touch' });
     fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    // A real tap focuses the trigger before its click; the click must not close what the focus opened.
+    fireEvent.focus(trigger);
     fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByText('panel text')).toBeInTheDocument();
     fireEvent.pointerDown(trigger, { pointerType: 'touch' });
     fireEvent.click(trigger);

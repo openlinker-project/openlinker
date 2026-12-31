@@ -140,7 +140,20 @@ export const BASE_NAV_GROUPS: readonly BaseNavGroup[] = [
           { to: '/products/bundles', page: 'bundles' },
         ],
       },
-      { to: '/listings', page: 'listings', icon: 'offers', countKey: 'listings' },
+      {
+        kind: 'parent',
+        section: 'listings',
+        icon: 'offers',
+        children: [
+          { to: '/listings', page: 'listings', index: true, countKey: 'listings' },
+          {
+            to: '/listings/price-changes',
+            page: 'priceChanges',
+            countKey: 'priceChanges',
+            requiresRole: READERS,
+          },
+        ],
+      },
       { to: '/promotions', page: 'promotions', icon: 'promo', requiresRole: READERS },
     ],
   },

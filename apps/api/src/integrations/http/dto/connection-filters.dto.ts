@@ -29,10 +29,10 @@ export class ConnectionFiltersDto {
   status?: 'active' | 'disabled' | 'error';
 
   @ApiPropertyOptional({
-    description: 'Connections owned by this firm. A carrier shared with it is not included.',
+    description: 'Connections owned by this sales space. A carrier shared with it is not included.',
   })
   @IsUUID()
   @IsOptional()
-  firmId?: string;
+  salesSpaceId?: string;
 }
 

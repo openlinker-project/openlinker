@@ -21,6 +21,7 @@
  * @module apps/web/src/features/orders/lib
  */
 
+import type { OrderHold } from '../api/orders.types';
 import { getMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 
 /**
@@ -72,6 +73,12 @@ type HoldsCopy = ResolvedCopy<Messages['orders']>['holds'];
 export function holdReasonCopy(reason: HoldReason): HoldReasonCopy {
   const reasons: Record<HoldReason, HoldReasonCopy> = getMessages('orders').holds.reasons;
   return reasons[reason];
+}
+
+/** Who placed a hold: the raw user or service, except the blocklist, which has a name (#3599). */
+export function holdPlacerLabel(hold: OrderHold): string | null {
+  if (hold.placedByService === 'buyer-blocklist') return getMessages('orders').holds.placedByBlocklist;
+  return hold.placedByService ?? hold.placedByUserId;
 }
 
 /** Label for a reason, or the raw value when this build does not recognise it. */

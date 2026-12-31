@@ -49,7 +49,6 @@ export const inpostVonHalskyPlugin: OpenLinkerPlugin = definePlugin({
         wizard: vonHalskySetupRoute,
         code: 'IB',
         place: 'sales',
-        counts: 'accounts',
         order: 4,
         loginFields: [
           {

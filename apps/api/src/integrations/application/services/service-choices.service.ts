@@ -9,11 +9,11 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  FIRM_SCOPE_SERVICE_TOKEN,
-  FIRMS_SERVICE_TOKEN,
-  IFirmScopeService,
-  IFirmsService,
-} from '@openlinker/core/firms';
+  SALES_SPACE_SCOPE_SERVICE_TOKEN,
+  SALES_SPACES_SERVICE_TOKEN,
+  ISalesSpaceScopeService,
+  ISalesSpacesService,
+} from '@openlinker/core/sales-spaces';
 import {
   CONNECTION_PORT_TOKEN,
   ConnectionNotFoundException,
@@ -37,6 +37,8 @@ import {
   IOrderProvisioningResumeService,
   ISalesDocumentRuleReevaluationService,
   NO_ORDER_DESTINATION,
+  ONE_SHOP_ORDER_DESTINATION,
+  canTakeOrders,
   ORDER_DESTINATION_CONFIG_KEY,
   ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
   SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
@@ -52,7 +54,7 @@ import type {
 } from '../interfaces/service-choices.service.interface';
 import { connectionConfigInvalid, connectionNotFound } from './connection-errors';
 
-type Choice = keyof ServiceChoicesInput;
+type Choice = Exclude<keyof ServiceChoicesInput, 'onlyToShop'>;
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 const has = (connection: Connection, capability: string): boolean =>
@@ -77,10 +79,10 @@ export class ServiceChoicesService implements IServiceChoicesService {
     private readonly connections: ConnectionPort,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
-    @Inject(FIRMS_SERVICE_TOKEN)
-    private readonly firms: IFirmsService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService,
+    @Inject(SALES_SPACES_SERVICE_TOKEN)
+    private readonly salesSpaces: ISalesSpacesService,
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService,
     @Inject(FULFILLMENT_ROUTING_SERVICE_TOKEN)
     private readonly routing: IFulfillmentRoutingService,
     @Inject(SALES_DOCUMENT_RULES_SERVICE_TOKEN)
@@ -128,14 +130,33 @@ export class ServiceChoicesService implements IServiceChoicesService {
       ) {
         throw this.refuse(choice, `Connection ${value} cannot be chosen here`);
       }
-      await this.firmScope.assertMayWorkTogether(account.id, chosen.id);
+      await this.salesSpaceScope.assertMayWorkTogether(account.id, chosen.id);
     }
-    await this.save(account, input);
+    await this.save(account, {
+      ...input,
+      onlyToShop: input.onlyToShop ?? (await this.mayGoToOneShop(account, input.shop, all)),
+    });
   }
 
-  async settleOnlyCandidates(connectionId: string, firmId?: string): Promise<void> {
+  /** One shop is the rule once no other shop would lose the orders by it. */
+  private async mayGoToOneShop(
+    account: Connection,
+    shop: string | undefined,
+    all: readonly Connection[]
+  ): Promise<true | undefined> {
+    if (shop === undefined || shop === NO_SERVICE) return undefined;
+    if (account.config[ORDER_DESTINATION_CONFIG_KEY] === NO_ORDER_DESTINATION) return true;
+    const scope = await this.salesSpaceScope.forConnection(account.id);
+    const others = all.some(
+      (c) =>
+        c.id !== account.id && c.id !== shop && canTakeOrders(c) && scope.allows(c)
+    );
+    return others ? undefined : true;
+  }
+
+  async settleOnlyCandidates(connectionId: string, salesSpaceId?: string): Promise<void> {
     try {
-      await this.settle(connectionId, firmId);
+      await this.settle(connectionId, salesSpaceId);
     } catch (error) {
       // The connection itself is saved; the page shows what is still undecided.
       this.logger.warn(
@@ -144,15 +165,15 @@ export class ServiceChoicesService implements IServiceChoicesService {
     }
   }
 
-  private async settle(connectionId: string, firmId: string | undefined): Promise<void> {
+  private async settle(connectionId: string, salesSpaceId: string | undefined): Promise<void> {
     const active = await this.connections.list({ status: 'active' });
     if (!active.some((connection) => connection.id === connectionId)) return;
     const accounts = active.filter(
-      (c) => isSalesAccount(c.enabledCapabilities) && (firmId === undefined || c.firmId === firmId)
+      (c) => isSalesAccount(c.enabledCapabilities) && (salesSpaceId === undefined || c.salesSpaceId === salesSpaceId)
     );
     if (accounts.length === 0) return;
     const [scopes, documentsConfigured] = await Promise.all([
-      this.firmScope.forConnections(accounts.map((account) => account.id)),
+      this.salesSpaceScope.forConnections(accounts.map((account) => account.id)),
       // Countries that already say who issues must not be overruled by a guess.
       this.documentRules.listConfiguredCountries().then((countries) => countries.length > 0),
     ]);
@@ -175,7 +196,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
         if (
           account.id === connectionId &&
           !active.some((c) => c.id !== account.id && SERVES.shop(c) && scope.allows(c)) &&
-          (await this.skipsProducts(account.firmId))
+          (await this.skipsProducts(account.salesSpaceId))
         ) {
           await this.connections.update(account.id, {
             configPatch: { [CATALOGUE_MODE_CONFIG_KEY]: 'none' },
@@ -221,13 +242,13 @@ export class ServiceChoicesService implements IServiceChoicesService {
   /** "Wysyłam z Allegro" was ticked in the guide before this account was connected. */
   private async ownLabelsPlanned(account: Connection, connectionId: string): Promise<boolean> {
     if (account.id !== connectionId || !has(account, 'ShippingProviderManager')) return false;
-    const firm = (await this.firms.list()).find(({ id }) => id === account.firmId);
-    return firm?.setupPlan?.marketplaceLabels === true;
+    const salesSpace = (await this.salesSpaces.list()).find(({ id }) => id === account.salesSpaceId);
+    return salesSpace?.setupPlan?.marketplaceLabels === true;
   }
 
-  private async skipsProducts(firmId: string | null | undefined): Promise<boolean> {
-    const firm = (await this.firms.list()).find(({ id }) => id === firmId);
-    return firm?.skippedSteps.includes('products') === true;
+  private async skipsProducts(salesSpaceId: string | null | undefined): Promise<boolean> {
+    const salesSpace = (await this.salesSpaces.list()).find(({ id }) => id === salesSpaceId);
+    return salesSpace?.skippedSteps.includes('products') === true;
   }
 
   private async choosesCarrier(account: Connection): Promise<boolean> {
@@ -240,7 +261,7 @@ export class ServiceChoicesService implements IServiceChoicesService {
 
   private async save(
     account: Connection,
-    { shop, locker, courier, invoice, receipt }: ServiceChoicesInput
+    { shop, locker, courier, invoice, receipt, onlyToShop }: ServiceChoicesInput
   ): Promise<void> {
     const services = Object.entries({ locker, courier, invoice, receipt }).filter(
       ([, value]) => value !== undefined
@@ -255,17 +276,21 @@ export class ServiceChoicesService implements IServiceChoicesService {
     if (shop === NO_SERVICE) {
       configPatch['masterCatalogConnectionId'] = '';
       configPatch[ORDER_DESTINATION_CONFIG_KEY] = NO_ORDER_DESTINATION;
-    } else if (shop !== undefined) {
-      configPatch['masterCatalogConnectionId'] = shop;
-      configPatch[ORDER_DESTINATION_CONFIG_KEY] = null;
-      if (readCatalogueMode(account.config) === 'none') configPatch['catalogueMode'] = 'linked';
+    } else {
+      if (shop !== undefined) {
+        configPatch['masterCatalogConnectionId'] = shop;
+        if (readCatalogueMode(account.config) === 'none') configPatch['catalogueMode'] = 'linked';
+      }
+      if (onlyToShop !== undefined) {
+        configPatch[ORDER_DESTINATION_CONFIG_KEY] = onlyToShop ? ONE_SHOP_ORDER_DESTINATION : null;
+      }
     }
     if (Object.keys(configPatch).length === 0) return;
     await this.connections.update(account.id, { configPatch });
 
     // The choice is saved. What waited for it also moves on its own later.
     try {
-      if (shop !== undefined) await this.orders.resumeOrdersAwaitingShop(account.id);
+      if (shop !== undefined || onlyToShop !== undefined) await this.orders.resumeOrdersAwaitingShop(account.id);
       if (invoice !== undefined || receipt !== undefined) {
         await this.documents.requestAccountReevaluation(account.id);
       }

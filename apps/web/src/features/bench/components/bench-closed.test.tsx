@@ -107,6 +107,12 @@ function mount(data: BenchParcel, docs: BenchDocuments, role?: string) {
 }
 
 describe('BenchClosed task rows (#4357)', () => {
+  it('should name the carrier for a packer in words, with no connection chip', async () => {
+    mount(parcel(), documents(), 'packer');
+    expect(await screen.findByText('InPost ShipX')).toBeInTheDocument();
+    expect(document.querySelector('.connection-chip, .platform-chip')).toBeNull();
+  });
+
   it('should list the label with its carrier chip and a print action', async () => {
     mount(parcel(), documents());
 

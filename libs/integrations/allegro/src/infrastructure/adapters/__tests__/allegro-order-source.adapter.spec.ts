@@ -1154,6 +1154,10 @@ describe('AllegroOrderSourceAdapter', () => {
           from: '2024-01-02T08:00:00Z',
           to: '2024-01-02T16:00:00Z',
         });
+        expect(incoming.deliveryTime).toEqual({
+          from: '2024-01-03T10:00:00Z',
+          to: '2024-01-03T12:00:00Z',
+        });
       });
 
       it('ignores the deprecated guaranteed window and leaves dispatchTime undefined when no dispatch', async () => {
@@ -1168,6 +1172,7 @@ describe('AllegroOrderSourceAdapter', () => {
         const incoming = await adapter.getOrder({ externalOrderId: 'cf' });
 
         expect(incoming.dispatchTime).toBeUndefined();
+        expect(incoming.deliveryTime).toBeUndefined();
       });
 
       it('leaves dispatchTime undefined when the delivery block has no time', async () => {

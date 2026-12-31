@@ -13,7 +13,7 @@ import {
   type AdapterFactoryResolverService,
   type AdapterRegistryPort,
 } from '@openlinker/core/integrations';
-import { FIRMS_SERVICE_TOKEN, type IFirmsService } from '@openlinker/core/firms';
+import { SALES_SPACES_SERVICE_TOKEN, type ISalesSpacesService } from '@openlinker/core/sales-spaces';
 import { AUTO_ISSUE_TRIGGER_SERVICE_TOKEN, type IAutoIssueTriggerService } from '@openlinker/core/invoicing';
 import type { ConnectionOrmEntity } from '@openlinker/core/identifier-mapping/orm-entities';
 import { ORDER_SYNC_SERVICE_TOKEN, type IOrderSyncService, type Order } from '@openlinker/core/orders';
@@ -44,8 +44,8 @@ export interface ConnectedAccounts {
   payOrder(source: ConnectionOrmEntity, orderId?: string): Promise<SalesDocumentBlockOutcome>;
   /** Connections that got a document job, by name. */
   issuers(): Promise<string[]>;
-  /** Another firm. The first one is created on its own when a firm is needed. */
-  firm(name: string): Promise<string>;
+  /** Another sales space. The first one is created on its own when a sales space is needed. */
+  salesSpace(name: string): Promise<string>;
   /** What the operator sees on the order. */
   routingReason(orderId?: string): Promise<string | null>;
 }
@@ -80,7 +80,7 @@ export function installConnectedAccounts(harness: IntegrationTestHarness): Conne
   const factories = app.get<AdapterFactoryResolverService>(ADAPTER_FACTORY_RESOLVER_TOKEN);
   const orderSync = app.get<IOrderSyncService>(ORDER_SYNC_SERVICE_TOKEN);
   const autoIssue = app.get<IAutoIssueTriggerService>(AUTO_ISSUE_TRIGGER_SERVICE_TOKEN);
-  const firms = app.get<IFirmsService>(FIRMS_SERVICE_TOKEN, { strict: false });
+  const salesSpaces = app.get<ISalesSpacesService>(SALES_SPACES_SERVICE_TOKEN, { strict: false });
   let created: Array<{ shop: string; order: string }> = [];
 
   for (const [kind, capabilities] of Object.entries(ACCOUNTS)) {
@@ -156,7 +156,7 @@ export function installConnectedAccounts(harness: IntegrationTestHarness): Conne
            WHERE j."jobType" = 'invoicing.issue' ORDER BY c.name`
         )
       ).map(({ name }) => name),
-    firm: async (name) => (await firms.create({ name })).id,
+    salesSpace: async (name) => (await salesSpaces.create({ name })).id,
     routingReason: async (orderId = 'ol_order_1') =>
       (
         await query<{ reason: string | null }>(

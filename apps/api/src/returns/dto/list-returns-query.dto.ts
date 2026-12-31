@@ -39,6 +39,11 @@ export class ListReturnsQueryDto {
   @IsUUID()
   sourceConnectionId?: string;
 
+  @ApiPropertyOptional({ description: 'Returns of every connection of this sales space (UUID)' })
+  @IsOptional()
+  @IsUUID()
+  salesSpaceId?: string;
+
   /**
    * Validated against the union's own runtime array, never against restated
    * literals — adding a bucket must not require finding this file.

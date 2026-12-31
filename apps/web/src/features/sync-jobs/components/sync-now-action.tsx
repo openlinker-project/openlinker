@@ -4,24 +4,22 @@
  * Lets an operator pull new products (Products page) or new orders (Orders page)
  * without going to Connections > connection > Actions. It reuses the connection
  * page's `TriggerSyncDialog`, preset to the matching job, and the same `sync:write`
- * gate as `ConnectionActionsPanel`.
+ * gate as `ConnectionActionsPanel`. With more connections to choose from, the dialog
+ * asks for the sales space first and then for one of its connections.
  *
  * @module apps/web/src/features/sync-jobs/components
  */
 import { useMemo, useState, type ReactElement } from 'react';
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-  SyncIcon,
-} from '@openlinker/ui';
+import { Button, FormField, Select, SyncIcon } from '@openlinker/ui';
 import type { Connection } from '../../connections';
 import { TriggerSyncDialog } from './TriggerSyncDialog';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { useMessages } from '../../../shared/i18n';
+import { useSalesSpaceNames } from '../../sales-spaces';
 import { useDemoMode } from '../../system';
+
+/** Connections of no single space: shared ones and those not assigned yet. */
+const NO_SPACE = 'none';
 
 export type SyncNowKind = 'products' | 'orders';
 
@@ -53,7 +51,6 @@ export function syncableConnections(
 
 export interface SyncNowActionCopy {
   action: string;
-  menuLabel: string;
   noPermission: string;
 }
 
@@ -73,7 +70,9 @@ export function SyncNowAction({
 }): ReactElement | null {
   const sync = useWriteAccess('sync:write', useDemoMode());
   const eligible = useMemo(() => syncableConnections(connections, kind), [connections, kind]);
-  const [target, setTarget] = useState<Connection | null>(null);
+  const names = useSalesSpaceNames();
+  const text = useMessages('sync-jobs').syncNow;
+  const [targetId, setTargetId] = useState<string>();
   const [open, setOpen] = useState(false);
 
   if (eligible.length === 0) return null;
@@ -95,55 +94,66 @@ export function SyncNowAction({
     );
   }
 
-  const pick = (connection: Connection): void => {
-    setTarget(connection);
-    setOpen(true);
-  };
-
-  const label = (
-    <>
-      <SyncIcon size={15} />
-      {copy.action}
-    </>
+  const target = eligible.find((c) => c.id === targetId) ?? eligible[0];
+  const spaceOf = (c: Connection): string =>
+    names.some((space) => space.id === c.salesSpaceId) ? (c.salesSpaceId ?? NO_SPACE) : NO_SPACE;
+  const spaces = [...names, { id: NO_SPACE, name: text.noSpace }].filter((space) =>
+    eligible.some((c) => spaceOf(c) === space.id)
   );
+  const inSpace = eligible.filter((c) => spaceOf(c) === spaceOf(target));
 
   return (
     <>
-      {eligible.length === 1 ? (
-        <Button
-          tone="secondary"
-          className={className}
-          data-testid={testId}
-          onClick={() => pick(eligible[0])}
-        >
-          {label}
-        </Button>
-      ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button tone="secondary" className={className} data-testid={testId}>
-              {label}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{copy.menuLabel}</DropdownMenuLabel>
-            {eligible.map((c) => (
-              <DropdownMenuItem key={c.id} onSelect={() => pick(c)}>
-                {c.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      {target ? (
-        <TriggerSyncDialog
-          connection={target}
-          open={open}
-          onOpenChange={setOpen}
-          submitDisabled={sync.demoReadOnly}
-          initialJobType={KINDS[kind].initialJobFor(target)}
-        />
-      ) : null}
+      <Button
+        tone="secondary"
+        className={className}
+        data-testid={testId}
+        onClick={() => {
+          setTargetId(eligible.find((c) => spaceOf(c) === spaces[0].id)?.id);
+          setOpen(true);
+        }}
+      >
+        <SyncIcon size={15} />
+        {copy.action}
+      </Button>
+      <TriggerSyncDialog
+        connection={target}
+        source={
+          eligible.length > 1 ? (
+            <>
+              {names.length > 1 || spaces.length > 1 ? (
+                <FormField label={text.space} name="syncSpace">
+                  <Select
+                    value={spaceOf(target)}
+                    onChange={(e) =>
+                      setTargetId(eligible.find((c) => spaceOf(c) === e.target.value)?.id)
+                    }
+                  >
+                    {spaces.map((space) => (
+                      <option key={space.id} value={space.id}>
+                        {space.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              ) : null}
+              <FormField label={text.connection} name="syncConnection">
+                <Select value={target.id} onChange={(e) => setTargetId(e.target.value)}>
+                  {inSpace.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </>
+          ) : undefined
+        }
+        open={open}
+        onOpenChange={setOpen}
+        submitDisabled={sync.demoReadOnly}
+        initialJobType={KINDS[kind].initialJobFor(target)}
+      />
     </>
   );
 }

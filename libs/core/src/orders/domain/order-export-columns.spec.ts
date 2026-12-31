@@ -172,6 +172,13 @@ describe('resolveOrderExportCell', () => {
     expect(resolveOrderExportCell(order, 'packed')).toBe(false);
   });
 
+  it('should write the status in the words of the badge, and nothing when it was not read', () => {
+    const order = makeOrder({});
+    const statuses = new Map([[order.internalOrderId, 'bad' as const]]);
+    expect(resolveOrderExportCell(order, 'orderStatus', true, statuses)).toBe('Problem');
+    expect(resolveOrderExportCell(order, 'orderStatus')).toBeNull();
+  });
+
   it('the default column set is non-empty and every id is recognised', () => {
     expect(ORDER_EXPORT_DEFAULT_COLUMNS.length).toBeGreaterThan(0);
     expect(narrowOrderExportColumns([...ORDER_EXPORT_DEFAULT_COLUMNS])).toEqual([

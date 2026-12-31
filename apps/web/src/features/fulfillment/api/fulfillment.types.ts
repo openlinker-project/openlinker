@@ -89,6 +89,8 @@ export interface FulfillmentTask {
   orderId: string;
   locationId: string | null;
   deliveryMethod: string | null;
+  /** The connection the order came from (#4667); `null` when the order is gone. */
+  sourceConnectionId?: string | null;
   /**
    * The order's own reference, and the facts an operator recognises it by
    * (#3401). A task carries only internal ids of its own, so without these
@@ -264,6 +266,8 @@ export interface ApplyFulfillmentTaskActionRequest {
  */
 export interface FulfillmentTaskFilters {
   orderId?: string;
+  /** Only the orders of this sales space (#4667). */
+  salesSpaceId?: string;
   locationId?: string;
   active?: boolean;
   /** Server-clamped; the response reports what was actually applied. */

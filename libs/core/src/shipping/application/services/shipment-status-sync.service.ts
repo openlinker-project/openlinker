@@ -406,9 +406,8 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
    * {@link CARRIER_HANDOVER_NOTICE_SINCE_CURSOR_KEY} cutoff: those predate the
    * pickup notice, and the operator's "Mark dispatched" still tells them.
    *
-   * shortcut: a notice that leaves the row `generated` (a channel rejected it) is
-   * retried once per poll or webhook with no bound or backoff. Upgrade to a
-   * failure counter like the delivered relay's if a channel rejects for good.
+   * A channel that could not be told is owed the notice; the next polls repeat it
+   * up to the waybill relay's give-up bound.
    *
    * @returns whether the notice ran
    */
@@ -435,11 +434,7 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
         shipmentId: shipment.id,
         moment: 'on-handover',
       });
-      if (result.outcome !== 'notified') {
-        return false;
-      }
-      await this.fulfillmentProjection.recompute(shipment.orderId);
-      return true;
+      return result.outcome === 'notified';
     } catch (error) {
       this.logger.warn(
         `Carrier-reported pickup of shipment ${shipment.id} (order ${shipment.orderId}) could ` +
@@ -543,7 +538,23 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
         : null;
 
     if (newTrackingNumber === null) {
-      return { didPush: false, patch };
+      // #4661: the parcel left while a channel could not be told. The number is
+      // stored already, so no null-to-value step will ever relay it: repeat it here,
+      // under the same claim and the same give-up bound.
+      const owed =
+        shipment.waybillRelayFailure !== null &&
+        shipment.waybillRelayedAt === null &&
+        shipment.trackingNumber !== null &&
+        PUSH_GATE_OPEN_FROM.includes(shipment.status) &&
+        patch.status !== SHIPMENT_STATUS.Cancelled &&
+        patch.status !== SHIPMENT_STATUS.Failed;
+      if (!owed) return { didPush: false, patch };
+      const repeated = await this.relayWaybillToParticipants(
+        shipment,
+        shipment.trackingNumber,
+        patch.carrier ?? shipment.carrier,
+      );
+      return { didPush: repeated === 'relayed', patch };
     }
 
     // 3. Terminal-status guard (#1947). Step 1 above may have patched `status`
