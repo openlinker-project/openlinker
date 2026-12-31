@@ -2,3 +2,6 @@
 # their diffs by default and excludes them from language statistics. They
 # are still tracked normally — this only changes the review surface.
 libs/integrations/allegro/src/infrastructure/adapters/__fixtures__/*.json linguist-generated=true
+
+# Shell scripts run in Linux containers, which need LF line endings.
+*.sh text eol=lf
