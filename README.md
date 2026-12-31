@@ -55,7 +55,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
 | **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
-| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offer link, stock, price, status and orders)* | 🚧 In progress |
+| **[InPost Von Halsky](./libs/integrations/inpost-vonhalsky/)** *(InPost Buy, [guide](./libs/integrations/inpost-vonhalsky/docs/setup-guide.md))* | Marketplace *(offers, stock, price, status and orders)* | 🚧 In progress |
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |
@@ -87,7 +87,7 @@ OpenLinker is built around a small set of capability ports. Each integration imp
 |---|---|---|
 | **Catalog & inventory** | Read products, variants, and stock from a master shop | PrestaShop · WooCommerce · Shoper · Shopify · Subiekt GT · Amazon *(FBA stock)* |
 | **Orders** | Ingest from any source *(event journal or watermark)*; create + manage them in a destination shop | PrestaShop *(source + destination)* · WooCommerce *(source + destination)* · Shoper *(source + destination)* · Shopify *(source + destination)* · Subiekt GT *(source + destination)* · Allegro *(source)* · Erli *(source)* · Amazon *(source)* |
-| **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · Amazon · InPost Von Halsky *(stock, price and status)* · WooCommerce and Shopify *(stock write-back only)* |
+| **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · Amazon · InPost Von Halsky · WooCommerce and Shopify *(stock write-back only)* |
 | **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · Amazon *(read only)* |
 | **Fulfilment** | Take routed work, report it accepted, and record it shipped *(via `FulfillmentExecutorPort`)* | OpenLinker OMS · Amazon *(Multi-Channel Fulfillment)* |
 | **Shipping** | Generate labels + handover protocols, fetch tracking *(via `ShippingProviderManagerPort`)* | Allegro · InPost · DPD · DHL Parcel · Furgonetka |

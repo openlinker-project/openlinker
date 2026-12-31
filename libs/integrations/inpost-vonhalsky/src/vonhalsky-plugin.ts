@@ -6,9 +6,9 @@
  * tester, both shape validators, both error classifiers and the scheduler tasks.
  *
  * A capability name enters the manifest together with the adapter that
- * delivers it. The parts of `OfferManager` (batch stock, price, status, stock
- * restore, currency) are not in the manifest: core finds them with a type guard
- * on the adapter.
+ * delivers it. The other parts of `OfferManager` (batch stock, price, status,
+ * stock restore, currency) are not in the manifest: core finds them with a type
+ * guard on the adapter.
  *
  * No `defaultRateLimit`: InPost publishes no numbers, and a guessed limit would
  * slow every call for nothing. The transport honours `Retry-After`, and an
@@ -23,11 +23,14 @@ import type { AdapterMetadata } from '@openlinker/core/integrations';
 import { dispatchCapability, type AdapterPlugin, type HostServices } from '@openlinker/plugin-sdk';
 
 import { VonHalskyConfigException } from './domain/exceptions/vonhalsky-config.exception';
+import type { VonHalskyListingAttemptRepositoryPort } from './domain/ports/vonhalsky-listing-attempt-repository.port';
 import type { VonHalskyStockWriteRepositoryPort } from './domain/ports/vonhalsky-stock-write-repository.port';
 import { VonHalskyAuthFailureClassifierAdapter } from './infrastructure/adapters/vonhalsky-auth-failure-classifier.adapter';
+import { VonHalskyCategoryCatalog } from './infrastructure/adapters/vonhalsky-category-catalog';
 import { VonHalskyConnectionConfigShapeValidatorAdapter } from './infrastructure/adapters/vonhalsky-connection-config-shape-validator.adapter';
 import { VonHalskyConnectionCredentialsShapeValidatorAdapter } from './infrastructure/adapters/vonhalsky-connection-credentials-shape-validator.adapter';
 import { VonHalskyConnectionTesterAdapter } from './infrastructure/adapters/vonhalsky-connection-tester.adapter';
+import { VonHalskyOfferDirectories } from './infrastructure/adapters/vonhalsky-offer-directory';
 import { VonHalskyOfferManagerAdapter } from './infrastructure/adapters/vonhalsky-offer-manager.adapter';
 import { VonHalskyOrderSourceAdapter } from './infrastructure/adapters/vonhalsky-order-source.adapter';
 import { VonHalskyRetryClassifierAdapter } from './infrastructure/adapters/vonhalsky-retry-classifier.adapter';
@@ -42,7 +45,17 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
   adapterKey: VONHALSKY_ADAPTER_KEY,
   platformType: VONHALSKY_PLATFORM_TYPE,
   // `OrderCancelPreflight` is reached through the order source, but core reads its name here first.
-  supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+  // The three listing names are reached through the offer manager, and the wizard reads them here.
+  supportedCapabilities: [
+    'OfferManager',
+    'OfferCreator',
+    'CategoryBrowser',
+    'EanCategoryMatcher',
+    'OrderSource',
+    'OrderCancelPreflight',
+  ],
+  // Each variant is an offer of its own, with its own category and without a barcode if need be.
+  variantGrouping: 'explicit-group',
   orderSyncStartModes: ['now', 'from', 'all'],
   orderWindowImport: true,
   displayName: VONHALSKY_BRAND,
@@ -52,16 +65,19 @@ export const vonHalskyAdapterManifest: AdapterMetadata = {
 
 export interface VonHalskyPluginDeps {
   /**
-   * A getter, because the descriptor exists before the host builds its
-   * providers. The host fills it before it registers the plugin.
+   * Getters, because the descriptor exists before the host builds its
+   * providers. The host fills them before it registers the plugin.
    */
   readonly stockWrites?: () => VonHalskyStockWriteRepositoryPort | undefined;
+  readonly listingAttempts?: () => VonHalskyListingAttemptRepositoryPort | undefined;
 }
 
 export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPlugin {
   // One store for the plugin's life: an adapter is built again for every job,
   // and without it every job would log in.
   const tokenStore = createVonHalskyTokenStore();
+  // Also for the plugin's life: without it every new offer would read the whole offer list.
+  const directories = new VonHalskyOfferDirectories();
 
   return {
     manifest: vonHalskyAdapterManifest,
@@ -107,9 +123,10 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
         {
           OfferManager: async () => {
             const stockWrites = deps.stockWrites?.();
-            if (stockWrites === undefined) {
+            const listingAttempts = deps.listingAttempts?.();
+            if (stockWrites === undefined || listingAttempts === undefined) {
               throw new VonHalskyConfigException(
-                'The InPost Von Halsky plugin was built without its stock write table',
+                'The InPost Von Halsky plugin was built without its tables',
               );
             }
             const { client, config } = await buildVonHalskyClient(
@@ -118,12 +135,13 @@ export function createVonHalskyPlugin(deps: VonHalskyPluginDeps = {}): AdapterPl
               host.http.forConnection(connection),
               tokenStore,
             );
-            return new VonHalskyOfferManagerAdapter(
-              connection.id,
-              config.organizationId,
-              client,
-              stockWrites,
-            );
+            const { environment, organizationId } = config;
+            return new VonHalskyOfferManagerAdapter(connection.id, organizationId, client, stockWrites, {
+              environment,
+              attempts: listingAttempts,
+              directory: directories.for(environment, organizationId),
+              categories: new VonHalskyCategoryCatalog(client, environment, host.cache),
+            });
           },
           OrderSource: async () => {
             const { client, config } = await buildVonHalskyClient(

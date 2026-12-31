@@ -19,6 +19,7 @@ import {
 import type { HostServices } from '@openlinker/plugin-sdk';
 
 import { FakeInPostOffers } from '../../../__tests__/fake-inpost-offers';
+import { InMemoryListingAttemptRepository } from '../../../__tests__/in-memory-listing-attempt.repository';
 import { InMemoryStockWriteRepository } from '../../../__tests__/in-memory-stock-write.repository';
 import {
   answer,
@@ -39,7 +40,10 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
   let adapter: VonHalskyOfferManagerAdapter;
 
   function newAdapter(): Promise<VonHalskyOfferManagerAdapter> {
-    return createVonHalskyPlugin({ stockWrites: () => writes }).createCapabilityAdapter(
+    return createVonHalskyPlugin({
+      stockWrites: () => writes,
+      listingAttempts: () => new InMemoryListingAttemptRepository(),
+    }).createCapabilityAdapter(
       connectionFixture(),
       'OfferManager',
       {
@@ -375,20 +379,6 @@ describe('VonHalskyOfferManagerAdapter: batch stock, price and status', () => {
       const error = await caught(adapter.updateOfferFields({ externalOfferId: 'a', fields: { price } }));
       expect(error).toMatchObject({ name: 'VonHalskyUnreadableAnswerException' });
       expect(inpost.callsTo('PATCH')).toEqual([]);
-    });
-
-    it.each([
-      ['a title', { title: 'New' }, 'title'],
-      ['a description', { description: { sections: [] } }, 'description'],
-      ['a tax rate', { taxRate: '8' }, 'taxRate'],
-      ['a title with a price', { title: 'New', price }, 'title'],
-    ])('should refuse %s with a clear message and write nothing', async (_case, fields, named) => {
-      inpost.add('a');
-      const error = await caught(adapter.updateOfferFields({ externalOfferId: 'a', fields }));
-      expect(error).toMatchObject({ refusal: 'field_not_supported' });
-      expect((error as Error).message).toContain(`Not supported: ${named}`);
-      expect(new VonHalskyRetryClassifierAdapter().isNonRetryable(error)).toBe(true);
-      expect(inpost.calls).toEqual([]);
     });
 
     it.each([

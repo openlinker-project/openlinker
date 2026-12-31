@@ -338,10 +338,33 @@ describe('applyDescriptionFormat', () => {
   });
 
   describe('plain-text destinations', () => {
-    it('should strip every tag and collapse whitespace', () => {
+    const toText = (html: string): string =>
+      applyDescriptionFormat(html, { ...ALLEGRO, shape: 'plain-text' });
+
+    it('should strip every tag and keep each paragraph on its own line', () => {
+      expect(toText('<p>a</p><p>b</p>')).toBe('a\nb');
+      expect(toText('<h2>Buty</h2>\n<p>lekkie<br>i   ciche</p>\n<ul><li>40</li><li>41</li></ul>')).toBe(
+        'Buty\nlekkie\ni ciche\n- 40\n- 41',
+      );
+    });
+
+    it('should turn entities into characters', () => {
+      expect(toText('<p>r&oacute;&#380;owy&nbsp;&amp; 5 &lt; 6</p>')).toBe('różowy & 5 < 6');
+    });
+
+    it('should keep table cells apart and a link without its address', () => {
       expect(
-        applyDescriptionFormat('<p>a</p>\n<p>b</p>', { ...ALLEGRO, shape: 'plain-text' }),
-      ).toBe('a b');
+        toText('<table><tr><td>Kolor</td><td>biały</td></tr><tr><td>Waga</td><td>1 kg</td></tr></table>'),
+      ).toBe('Kolor biały\nWaga 1 kg');
+      expect(toText('<p>Zobacz <a href="https://shop.example.com">sklep</a></p>')).toBe('Zobacz sklep');
+    });
+
+    it('should keep the line breaks of a text without markup', () => {
+      expect(toText('pierwszy\ndrugi')).toBe('pierwszy\ndrugi');
+    });
+
+    it('should drop comments and script text', () => {
+      expect(toText('<!-- wp:paragraph --><p>a</p><script>x()</script>')).toBe('a');
     });
   });
 

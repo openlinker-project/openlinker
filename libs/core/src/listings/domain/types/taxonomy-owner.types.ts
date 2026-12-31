@@ -10,8 +10,8 @@
  * `category_mappings` / `attribute_mappings`.
  *
  * Open-world by intent (mirrors the capability/platformType open sets); today
- * only `allegro` is a borrowed owner taxonomy. Amazon owns its trees (#4181)
- * but nothing borrows them.
+ * only `allegro` is a borrowed owner taxonomy. Amazon (#4181) and InPost Von
+ * Halsky (#4694) own their trees, but nothing borrows them.
  *
  * @module libs/core/src/listings/domain/types
  */
@@ -43,6 +43,10 @@
  * sandbox connection overwrite production rows and then delete them on the
  * watermark sweep.
  *
+ * `'inpost-vonhalsky:stage'` exists for the same reason: InPost's Stage and
+ * production are two hosts with their own category ids (#4694). InPost sells in
+ * Poland only, so there is no country axis.
+ *
  * NOTE ON ENFORCEMENT (#2063): this set is a **compile-time vocabulary**, not a
  * runtime allowlist. Until #2063 it doubled as a membership gate that
  * `resolveTaxonomyOwner` tested `platformType` against; that inference is gone —
@@ -52,7 +56,12 @@
  * `getTaxonomyIdentity()` returns. Getting it wrong is a data migration of every
  * `DestinationCategory` row, so weigh a new value here accordingly.
  */
-export const TaxonomyOwnerValues = ['allegro', 'allegro:sandbox'] as const;
+export const TaxonomyOwnerValues = [
+  'allegro',
+  'allegro:sandbox',
+  'inpost-vonhalsky',
+  'inpost-vonhalsky:stage',
+] as const;
 
 /**
  * Amazon's product types, per marketplace (#4181).

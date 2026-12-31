@@ -21,7 +21,15 @@ describe('createVonHalskyPlugin', () => {
     expect(manifest).toMatchObject({
       adapterKey: 'inpost.vonhalsky.v1',
       platformType: 'inpost-vonhalsky',
-      supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
+      supportedCapabilities: [
+        'OfferManager',
+        'OfferCreator',
+        'CategoryBrowser',
+        'EanCategoryMatcher',
+        'OrderSource',
+        'OrderCancelPreflight',
+      ],
+      variantGrouping: 'explicit-group',
       orderSyncStartModes: ['now', 'from', 'all'],
       orderWindowImport: true,
       isDefault: true,
@@ -49,7 +57,7 @@ describe('createVonHalskyPlugin', () => {
     }
   });
 
-  it('should not build an offer manager without the table that traces stock writes', async () => {
+  it('should not build an offer manager without its tables', async () => {
     const error = await caught(
       createVonHalskyPlugin().createCapabilityAdapter(
         connectionFixture(),

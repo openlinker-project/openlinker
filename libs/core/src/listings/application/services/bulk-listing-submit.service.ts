@@ -192,10 +192,11 @@ export class BulkListingSubmitService implements IBulkListingSubmitService {
     // a barcode-less sibling cannot be grouped and is dropped. A destination
     // that groups explicitly (Erli — `externalVariantGroup` + `attributes`,
     // #986/#1065) needs no per-variant barcode, so its barcode-less siblings
-    // must NOT be dropped. Keeping this neutral prevents Allegro's grouping
+    // must NOT be dropped. A destination can read a product catalog and still
+    // take a sibling without a barcode (InPost Von Halsky), so a declared
+    // `explicit-group` wins. Keeping this neutral prevents Allegro's grouping
     // strategy leaking into the platform-agnostic submit service.
-    const dropBarcodelessSiblings = isCatalogProductReader(adapter);
-
+    //
     // Variant-grouping model (#1924): declared on the manifest, read directly
     // off the metadata `getAdapter` already resolves — not a capability, so
     // never dispatched through `getCapabilityAdapter`. Drives whether a
@@ -203,6 +204,8 @@ export class BulkListingSubmitService implements IBulkListingSubmitService {
     // stripVariantCategoryId below).
     const { metadata, connection } = await this.integrationsService.getAdapter(input.connectionId);
     const variantGroupingModel = resolveVariantGroupingModel(metadata);
+    const dropBarcodelessSiblings =
+      isCatalogProductReader(adapter) && variantGroupingModel !== 'explicit-group';
 
     // Every child resolves its product data through the master catalogue, and
     // the builder throws for each one when the key is missing (#4457). Refuse

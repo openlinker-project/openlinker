@@ -263,6 +263,13 @@ describe('toVonHalskyIncomingOrder', () => {
   });
 
   describe('lines and totals', () => {
+    it('should not show the variant id of an offer that OpenLinker made as a SKU', () => {
+      const line = unitLine(49.99, { externalId: 'ol_variant_0123456789abcdef0123456789abcdef' });
+      const { items } = map(courierOrder({ orderLines: [line] }));
+      expect(items).toHaveLength(1);
+      expect(items[0]).not.toHaveProperty('sku');
+    });
+
     it('should count two units of one offer as one line', () => {
       expect(map(courierOrder()).items).toEqual([
         {

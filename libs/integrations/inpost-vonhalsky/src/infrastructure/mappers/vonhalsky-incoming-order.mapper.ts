@@ -37,6 +37,7 @@ import {
   type PaymentStatus,
 } from '@openlinker/core/orders';
 
+import { readSkuFromVonHalskyExternalId } from '../../domain/policies/vonhalsky-external-id.policy';
 import { toVonHalskyMinorUnits } from '../../domain/policies/vonhalsky-json.policy';
 import { isClosedVonHalskyOrderStatus } from '../../domain/policies/vonhalsky-order-cancel.policy';
 import {
@@ -136,13 +137,14 @@ function groupUnits(units: readonly VonHalskyOrderUnit[]): IncomingOrderItem[] {
     const id = `${unit.offerId}:${toVonHalskyMinorUnits(unit.price.amount)}`;
     const line = lines.get(id);
     if (line === undefined) {
+      const sku = readSkuFromVonHalskyExternalId(unit.externalId);
       lines.set(id, {
         id,
         productRef: { type: 'offer', externalId: unit.offerId },
         quantity: 1,
         price: unit.price.amount,
         // The offer's own `sku` can belong to another seller (see the offer mapper).
-        ...(unit.externalId === null ? {} : { sku: unit.externalId }),
+        ...(sku === null ? {} : { sku }),
         ...(unit.name === null ? {} : { name: unit.name }),
       });
     } else {

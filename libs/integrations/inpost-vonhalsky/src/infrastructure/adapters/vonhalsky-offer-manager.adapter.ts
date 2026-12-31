@@ -1,29 +1,44 @@
 /**
  * InPost Von Halsky Offer Manager Adapter
  *
- * Everything OpenLinker does with an existing offer: link it, write its stock
- * and price, and read its live status.
+ * Everything OpenLinker does with an offer: put it on sale, link it, write its
+ * stock, price and content, and read its live status.
  *
- * Listing: the walk reads offers of every status and drops the ones that cannot
+ * New offers: see `VonHalskyOfferLister`.
+ *
+ * Offer list: the walk reads offers of every status and drops the ones that cannot
  * be linked. A status filter in the request would let an offer leave the list
  * during a scan, and the next page would then skip another one.
  *
  * Stock: see `VonHalskyStockWriter` and `VonHalskyStockReconciler`.
  *
- * Price: `PATCH /offers/{offerId}` answers with the changed offer, and its 200
- * is the confirmation. InPost refuses a price without the tax rate, so the
- * offer's own tax rate and container deposits go back unchanged.
+ * Price and content: see `VonHalskyOfferFieldWriter`.
  *
- * Stock and price are never written to a closed or rejected offer. A price for
- * one is reported as frozen and not thrown: the offer stays linked, and a throw
- * would stop core before the other offers of the same product.
+ * Nothing is written to a closed or rejected offer, except by a new listing,
+ * which reopens a closed one.
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters
  * @implements {OfferManagerPort}
  */
 import {
   OfferNotFoundOnMarketplaceException,
+  type BatchCategoryByEanInput,
+  type CatalogProduct,
+  type CatalogProductMatchResult,
+  type CatalogProductReader,
+  type CategoryBrowser,
+  type CategoryParameter,
+  type CategoryParametersReader,
+  type CategoryPathReader,
+  type CategoryPathSegment,
+  type CreateOfferCommand,
+  type CreateOfferResult,
   type DescriptionFormat,
+  type EanCategoryMatcher,
+  type EanMatchResult,
+  type FindProductsByBarcodeInput,
+  type OfferCategory,
+  type OfferCreator,
   type OfferCurrencyDeclarer,
   type OfferFeedInput,
   type OfferFeedOutput,
@@ -37,6 +52,8 @@ import {
   type OfferStockRestoreTarget,
   type PendingQuantityAckReconcileResult,
   type PendingQuantityAckReconciler,
+  type TaxonomyIdentityProvider,
+  type TaxonomyOwner,
   type UpdateOfferFieldsCommand,
   type UpdateOfferFieldsReport,
   type UpdateOfferQuantitiesBatchCommand,
@@ -45,24 +62,26 @@ import {
 } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
 
-import { VonHalskyOfferWriteRefusedException } from '../../domain/exceptions/vonhalsky-offer-write-refused.exception';
-import { VonHalskyUnreadableAnswerException } from '../../domain/exceptions/vonhalsky-unreadable-answer.exception';
 import {
   formatVonHalskyOfferScanCursor,
   readVonHalskyOfferScanCursor,
 } from '../../domain/policies/vonhalsky-offer-scan-cursor.policy';
 import { mapVonHalskyOfferStatus } from '../../domain/policies/vonhalsky-offer-status.policy';
-import {
-  readVonHalskyPriceAmount,
-  requireWritableVonHalskyOffer,
-  VONHALSKY_CURRENCY,
-} from '../../domain/policies/vonhalsky-offer-write.policy';
+import { VONHALSKY_CURRENCY } from '../../domain/policies/vonhalsky-offer-write.policy';
+import type { VonHalskyListingAttemptRepositoryPort } from '../../domain/ports/vonhalsky-listing-attempt-repository.port';
 import type { VonHalskyStockWriteRepositoryPort } from '../../domain/ports/vonhalsky-stock-write-repository.port';
+import type { VonHalskyEnvironment } from '../../domain/types/vonhalsky-config.types';
 import type { VonHalskyOffer } from '../../domain/types/vonhalsky-offer.types';
 import type { IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interface';
 import { VonHalskyOfferCommandReader } from '../http/vonhalsky-offer-command.reader';
 import { isLinkableVonHalskyOffer, toVonHalskyOfferFeedItem } from '../mappers/vonhalsky-offer.mapper';
+import type { VonHalskyCategoryCatalog } from './vonhalsky-category-catalog';
+import { VonHalskyListingLookup } from './vonhalsky-listing-lookup';
+import type { VonHalskyOfferDirectory } from './vonhalsky-offer-directory';
+import { VonHalskyOfferFieldWriter } from './vonhalsky-offer-field-writer';
+import { VonHalskyOfferLister } from './vonhalsky-offer-lister';
 import { VONHALSKY_MAX_OFFER_PAGE, VonHalskyOfferReader } from './vonhalsky-offer-reader';
+import { VonHalskyProductHints } from './vonhalsky-product-hints';
 import { VonHalskyRetryClassifierAdapter } from './vonhalsky-retry-classifier.adapter';
 import { VonHalskyStockReconciler } from './vonhalsky-stock-reconciler';
 import { VonHalskyStockWriter } from './vonhalsky-stock-writer';
@@ -84,6 +103,15 @@ const VONHALSKY_DESCRIPTION_FORMAT: DescriptionFormat = {
   maxBytes: 100_000,
 };
 
+/** What a listing needs beside the client. The plugin builds it. */
+export interface VonHalskyListingDeps {
+  readonly environment: VonHalskyEnvironment;
+  readonly attempts: VonHalskyListingAttemptRepositoryPort;
+  /** Shared by every adapter of the organization in this process. */
+  readonly directory: VonHalskyOfferDirectory;
+  readonly categories: VonHalskyCategoryCatalog;
+}
+
 export class VonHalskyOfferManagerAdapter
   implements
     OfferManagerPort,
@@ -93,10 +121,20 @@ export class VonHalskyOfferManagerAdapter
     OfferFieldUpdater,
     OfferCurrencyDeclarer,
     OfferStatusReader,
-    OfferStockRestorer
+    OfferStockRestorer,
+    OfferCreator,
+    CategoryBrowser,
+    CategoryPathReader,
+    CategoryParametersReader,
+    TaxonomyIdentityProvider,
+    EanCategoryMatcher,
+    CatalogProductReader
 {
   private readonly logger = new Logger(VonHalskyOfferManagerAdapter.name);
   private readonly offers: VonHalskyOfferReader;
+  private readonly lister: VonHalskyOfferLister;
+  private readonly fieldWriter: VonHalskyOfferFieldWriter;
+  private readonly hints: VonHalskyProductHints;
   private readonly stockWriter: VonHalskyStockWriter;
   private readonly stockReconciler: VonHalskyStockReconciler;
   private statusReads = 0;
@@ -105,10 +143,22 @@ export class VonHalskyOfferManagerAdapter
   constructor(
     private readonly connectionId: string,
     organizationId: string,
-    private readonly client: IVonHalskyHttpClient,
+    client: IVonHalskyHttpClient,
     stockWrites: VonHalskyStockWriteRepositoryPort,
+    private readonly listing: VonHalskyListingDeps,
   ) {
     this.offers = new VonHalskyOfferReader(client, organizationId);
+    this.lister = new VonHalskyOfferLister(
+      connectionId,
+      organizationId,
+      client,
+      this.offers,
+      new VonHalskyListingLookup(client, organizationId, this.offers, listing.directory),
+      new VonHalskyOfferCommandReader(client, organizationId),
+      listing.attempts,
+    );
+    this.fieldWriter = new VonHalskyOfferFieldWriter(connectionId, client, this.offers);
+    this.hints = new VonHalskyProductHints(connectionId, organizationId, client);
     this.stockWriter = new VonHalskyStockWriter(
       client,
       organizationId,
@@ -122,6 +172,39 @@ export class VonHalskyOfferManagerAdapter
       new VonHalskyOfferCommandReader(client, organizationId),
       stockWrites,
     );
+  }
+
+  createOffer(cmd: CreateOfferCommand): Promise<CreateOfferResult> {
+    return this.lister.create(cmd);
+  }
+
+  fetchCategories(parentId?: string): Promise<OfferCategory[]> {
+    return this.listing.categories.listChildren(parentId ?? null);
+  }
+
+  fetchCategoryPath(categoryId: string): Promise<CategoryPathSegment[]> {
+    return this.listing.categories.readPath(categoryId);
+  }
+
+  fetchCategoryParameters({ categoryId }: { categoryId: string }): Promise<CategoryParameter[]> {
+    return this.listing.categories.readParameters(categoryId);
+  }
+
+  /** Stage and production have different category ids, so each one is its own tree. */
+  getTaxonomyIdentity(): TaxonomyOwner {
+    return this.listing.environment === 'stage' ? 'inpost-vonhalsky:stage' : 'inpost-vonhalsky';
+  }
+
+  resolveCategoriesForBatchByEan(input: BatchCategoryByEanInput): Promise<Map<string, EanMatchResult>> {
+    return this.hints.matchCategories(input);
+  }
+
+  findProductsByBarcode({ barcode }: FindProductsByBarcodeInput): Promise<CatalogProductMatchResult> {
+    return this.hints.findProducts(barcode);
+  }
+
+  getProduct({ productId }: { productId: string }): Promise<CatalogProduct> {
+    return this.hints.getProduct(productId);
   }
 
   async listOffers(input: OfferFeedInput): Promise<OfferFeedOutput> {
@@ -180,49 +263,8 @@ export class VonHalskyOfferManagerAdapter
     );
   }
 
-  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
-    const { price, ...others } = cmd.fields;
-    const unsupported = Object.entries(others)
-      .filter(([, value]) => value !== undefined)
-      .map(([field]) => field);
-    if (unsupported.length > 0) {
-      throw new VonHalskyOfferWriteRefusedException(
-        'field_not_supported',
-        `OpenLinker can change only the price of an InPost Von Halsky offer. ` +
-          `Nothing was written. Not supported: ${unsupported.join(', ')}`,
-      );
-    }
-    if (price === undefined) {
-      return {};
-    }
-    const amount = readVonHalskyPriceAmount(price);
-    const found = await this.offers.read(cmd.externalOfferId);
-    if (found !== null && !isLinkableVonHalskyOffer(found)) {
-      this.logger.warn(
-        `No price written to the ${found.status} InPost Von Halsky offer ${found.id} ` +
-          `[connectionId=${this.connectionId}]`,
-      );
-      const currentValue = found.price?.grossAmount.toFixed(2);
-      return {
-        frozenFields: [{ field: 'price', ...(currentValue === undefined ? {} : { currentValue }) }],
-      };
-    }
-    const offer = requireWritableVonHalskyOffer(cmd.externalOfferId, found);
-    if (offer.taxRateInfo === null) {
-      throw new VonHalskyUnreadableAnswerException(`the offer ${offer.id} has no tax rate`);
-    }
-    await this.client.patch(
-      this.offers.offerPath(offer.id),
-      {
-        price: {
-          grossPrice: { amount, currency: VONHALSKY_CURRENCY },
-          taxRateInfo: offer.taxRateInfo,
-          ...(offer.deposits === null ? {} : { deposits: offer.deposits }),
-        },
-      },
-      { mergePatch: true, idempotent: true },
-    );
-    return {};
+  updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
+    return this.fieldWriter.write(cmd);
   }
 
   getDescriptionFormat(): DescriptionFormat {
@@ -236,11 +278,16 @@ export class VonHalskyOfferManagerAdapter
 
   async getOfferStatus(externalOfferId: string): Promise<OfferStatusReadResult> {
     const offer = await this.readOfferForStatus(externalOfferId);
+    const progress = await this.lister.readProgress(externalOfferId, offer);
     if (offer === null) {
+      if (progress !== null) {
+        return { ...progress, commercial: { price: null, availableQuantity: null } };
+      }
       throw new OfferNotFoundOnMarketplaceException(externalOfferId, this.connectionId);
     }
     return {
       ...mapVonHalskyOfferStatus(offer),
+      ...progress,
       commercial: {
         price:
           offer.price === null

@@ -11,8 +11,9 @@ export const VonHalskyWriteRefusalValues = [
   'offer_not_found',
   'offer_closed',
   'offer_rejected',
-  'field_not_supported',
   'price_not_valid',
+  'content_not_valid',
+  'tax_rate_not_supported',
 ] as const;
 export type VonHalskyWriteRefusal = (typeof VonHalskyWriteRefusalValues)[number];
 

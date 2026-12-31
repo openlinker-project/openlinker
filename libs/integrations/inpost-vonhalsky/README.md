@@ -6,14 +6,14 @@ Mobile app. This is not the InPost shipping adapter: that one is
 
 ## Status
 
-The package logs in, tests the connection, links the seller's offers to products, writes their stock and
-price, reads their live status, and reads orders. It does not create offers yet.
+The package logs in, tests the connection, creates offers, links the seller's own offers to products, writes
+their stock, price and content, reads their live status, and reads orders.
 
 | Property | Value |
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater`, `OfferCurrencyDeclarer`, `OfferStatusReader`, `OfferStockRestorer`, `OfferCreator`, `CategoryBrowser`, `CategoryPathReader`, `CategoryParametersReader`, `TaxonomyIdentityProvider`, `EanCategoryMatcher` and `CatalogProductReader`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
 
 ## Setup
 
@@ -55,6 +55,68 @@ The form in the OpenLinker UI is `/connections/new/inpost-vonhalsky`. It creates
 The test does not check the write scopes. InPost shows a missing write scope only when OpenLinker
 writes.
 
+## How an offer is created
+
+Each variant is one offer. `POST /offers` runs in the background and returns an offer id at once.
+
+**InPost has no idempotency key, and it accepts two offers with the same `externalId`.** So OpenLinker writes
+the variant id into `externalId` and looks for it before every create:
+
+1. The table `inpost_vonhalsky_listing_attempts` holds the newest attempt for each variant. OpenLinker writes
+   the row before it sends the create. It deletes the row only when InPost certainly did nothing.
+2. After a lost answer, OpenLinker reads the offer events back to the attempt. They name an offer that the list
+   does not show yet. InPost keeps events for 72 hours.
+3. OpenLinker then looks through the whole offer list, because InPost has no filter for `externalId`. The ids
+   stay in the memory of the process, so the next variant of a batch reads only the end of the list.
+4. When a look-up fails, nothing is created.
+
+| InPost has | OpenLinker does |
+|---|---|
+| No offer for the variant | Creates one |
+| `PUBLISHED` or `SOLDOUT` | Uses it and changes nothing |
+| `PENDING`, no errors | Waits for InPost |
+| `PENDING` with validation errors | Sends the corrected product to the same offer |
+| `CLOSED`, same EAN | Changes it and reopens it |
+| `CLOSED`, another EAN | Creates a new offer, because InPost never changes an EAN |
+| `REJECTED` | Creates a new offer, because InPost refuses every write to it |
+| Nothing yet, but an answer was lost less than 15 minutes ago | Refuses, and asks to try again later |
+
+### What an offer needs
+
+OpenLinker checks these before the first request and reports every problem at once:
+
+- a title of at most 150 characters;
+- a description in Polish, from 100 to 100 000 characters. The minimum is not in InPost's specification. InPost
+  accepts a shorter text, and then holds the offer with `PRODUCT_DESCRIPTION_NOT_VALID`;
+- an InPost category, and its required attributes;
+- a brand, and an EAN or a manufacturer number (MPN);
+- a tax rate in percent. InPost documents no value for `zw`, `np` and `oo`, so OpenLinker refuses them;
+- at least one image with a public `https` address. InPost downloads the image. At most 20 are sent;
+- a price in PLN.
+
+InPost has no drafts and no bundles, so OpenLinker refuses both. The brand and the MPN are not category
+attributes at InPost. OpenLinker shows them as the parameters *Marka* and *Numer producenta (MPN)* of every
+category, so the operator or an attribute rule can fill them.
+
+The description goes out as plain text, one paragraph per line. InPost's specification names no HTML.
+
+Product safety data (GPSR) goes out only as the product states it. InPost needs the producer's email, so a
+producer without one is left out. InPost has no field for an importer or for certificate names.
+
+### Until InPost shows the offer
+
+InPost answers 404 for a new offer for up to some minutes. For 15 minutes after the create, OpenLinker reports
+the offer as *Activating*. If the background command failed, OpenLinker shows InPost's reason.
+
+## Categories
+
+One call returns the whole tree, about 9 000 categories. Stage and production have different category ids, so
+OpenLinker keeps two trees: `inpost-vonhalsky:stage` and `inpost-vonhalsky`. The attributes of a category stay
+in the shared cache for a day.
+
+`GET /offers/hint` finds the category of an EAN that InPost already knows. InPost attaches the offer to that
+product by the EAN, and it has no field for a product id.
+
 ## How offers are matched
 
 The `inpost-vonhalsky-offers-sync` task runs every 30 minutes. It reads the whole offer list and links each
@@ -64,6 +126,7 @@ turns it off.
 - Only `PUBLISHED`, `SOLDOUT` and `PENDING` offers are linked.
 - OpenLinker compares the offer's `externalId` with the variant SKU first, and then the EAN.
 - A SKU or an EAN that two variants share links nothing.
+- An offer that OpenLinker created has the variant id as its `externalId`. It is linked at the create.
 - The SKU that InPost returns is not used. InPost can attach an offer to an existing product card, and then
   the SKU can belong to another seller.
 
@@ -110,13 +173,16 @@ are already sold.
 InPost does not give the units back to the offer after a refund. When the order is cancelled in OpenLinker,
 OpenLinker writes the current quantity to the offer.
 
-## Price
+## Price and content
 
 A price change sends `PATCH /offers/{offerId}` with the price only. InPost refuses a price without the tax
 rate, so the offer's own tax rate and container deposits go back unchanged. The price must be in PLN. A `CLOSED` or
 `REJECTED` offer gets no price. OpenLinker reports it as frozen and still updates the other offers of the product.
 
-A change of the title, the description or the tax rate is refused with a message, and nothing is written.
+A change of the title, the description or the tax rate goes to the same call, and the limits of a new offer
+apply. InPost recommends to close a published offer first, then change it and reopen it. OpenLinker changes the
+open offer: a close and a reopen are two background commands, and a failure between them would take the offer
+off sale. A `CLOSED` or `REJECTED` offer refuses such a change with a message, and nothing is written.
 
 ## Offer status
 
@@ -130,6 +196,7 @@ InPost shows.
 | `PUBLISHED` | Active |
 | `SOLDOUT` | Inactive, without errors |
 | `CLOSED` | Ended |
+| 404 or `CLOSED`, up to 15 minutes after a create or a reopen | Activating |
 | `REJECTED` | Inactive, with the rejection reasons |
 
 ## Scheduler switches
@@ -164,7 +231,7 @@ turns it off.
   uses the invoice address, or the customer address when there is no invoice request.
 - **Tax id**: a foreign `taxIdPrefix` is put in front of the number. `PL` is left out, because KSeF reads a
   Polish number by its ten digits.
-- **SKU**: the line shows the offer's `externalId`. InPost's own `sku` can belong to another seller.
+- **SKU**: the line shows the offer's `externalId`, except for an offer that OpenLinker created. InPost's own `sku` can belong to another seller.
 - **Cash on delivery**: not seen on Stage yet. If InPost hides such an order as unpaid, OpenLinker does not
   import it.
 - **Closed orders**: not confirmed on Stage yet. OpenLinker expects that the default list still returns an
