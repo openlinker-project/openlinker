@@ -20,7 +20,9 @@
  *
  * Covers: happy path (source + destination receive the `dispatched` event with
  * resolved external ids + carrier hint → `dispatched`); status-gate at-most-once
- * (a second notify after `dispatched` is skipped and re-relays nothing).
+ * (a second notify after `dispatched` is skipped and re-relays nothing); the
+ * handover after a label-time notice (a channel told without a tracking number
+ * is told again, read back from the stored shipping notice).
  *
  * @module apps/api/test/integration
  */
@@ -34,6 +36,10 @@ import {
   IDENTIFIER_MAPPING_SERVICE_TOKEN,
   IIdentifierMappingService,
 } from '@openlinker/core/identifier-mapping';
+import {
+  IOrderShippingNoticeService,
+  ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
+} from '@openlinker/core/orders';
 import {
   IShipmentDispatchNotificationService,
   IShipmentDispatchService,
@@ -108,16 +114,23 @@ describe('Shipment Dispatch Notification Integration', () => {
     harness.getApp().get<IFulfillmentRoutingService>(FULFILLMENT_ROUTING_SERVICE_TOKEN);
   const identifierMapping = (): IIdentifierMappingService =>
     harness.getApp().get<IIdentifierMappingService>(IDENTIFIER_MAPPING_SERVICE_TOKEN);
+  const shippingNotice = (): IOrderShippingNoticeService =>
+    harness.getApp().get<IOrderShippingNoticeService>(ORDER_SHIPPING_NOTICE_SERVICE_TOKEN);
 
   /**
    * Seed the full resolution graph for one dispatched shipment:
    * source + dest + carrier connections, an `ol_managed_carrier` routing rule,
    * the Order→source identifier mapping, an OrderRecord (source + a synced
    * destination), and a `generated` shipment (with tracking) produced by the
-   * real dispatch seam. Returns the shipment id + destination connection id.
+   * real dispatch seam. Returns the shipment id and the source and destination
+   * connection ids. `sourceConfig` sets the source connection's config.
    */
-  async function seedDispatchableShipment(orderId: string): Promise<{
+  async function seedDispatchableShipment(
+    orderId: string,
+    sourceConfig?: Record<string, unknown>,
+  ): Promise<{
     shipmentId: string;
+    sourceId: string;
     destId: string;
   }> {
     const dataSource = harness.getDataSource();
@@ -126,6 +139,7 @@ describe('Shipment Dispatch Notification Integration', () => {
       name: 'Allegro source',
       adapterKey: DISPATCH_SOURCE_ADAPTER_KEY,
       enabledCapabilities: ['OrderSource'],
+      ...(sourceConfig ? { config: sourceConfig } : {}),
     });
     const dest = await createTestConnection(dataSource, {
       platformType: 'prestashop',
@@ -189,7 +203,7 @@ describe('Shipment Dispatch Notification Integration', () => {
       throw new Error(`expected a dispatched shipment, got ${dispatched.kind}`);
     }
 
-    return { shipmentId: dispatched.shipment.id, destId: dest.id };
+    return { shipmentId: dispatched.shipment.id, sourceId: source.id, destId: dest.id };
   }
 
   it('should notify source + destination with resolved ids and transition the shipment to dispatched', async () => {
@@ -253,6 +267,42 @@ describe('Shipment Dispatch Notification Integration', () => {
     });
     expect(stubs.source.writebackCalls).toHaveLength(1);
     expect(stubs.dest.writebackCalls).toHaveLength(1);
+  });
+
+  describe('handover after a label-time notice (#4465, #4796)', () => {
+    const ON_LABEL = { shipping: { trackingNoticeMoment: 'on-label' } };
+
+    it('should tell the source again with the tracking number when its label-time notice had none', async () => {
+      const { shipmentId, sourceId } = await seedDispatchableShipment('ol_order_handover_1', ON_LABEL);
+      await shippingNotice().recordResults(
+        'ol_order_handover_1',
+        [{ connectionId: sourceId, outcome: 'applied' }],
+        { withoutTracking: true },
+      );
+
+      const result = await notificationService().notifyDispatched({ shipmentId, moment: 'on-handover' });
+
+      expect(result.source).toBe('ok');
+      expect(stubs.source.writebackCalls).toEqual([
+        expect.objectContaining({
+          type: 'dispatched',
+          externalOrderId: SOURCE_EXTERNAL_ID,
+          trackingNumber: DISPATCH_CARRIER_TRACKING_NUMBER,
+        }),
+      ]);
+    });
+
+    it('should not tell the source again when its label-time notice had the tracking number', async () => {
+      const { shipmentId, sourceId } = await seedDispatchableShipment('ol_order_handover_2', ON_LABEL);
+      await shippingNotice().recordResults('ol_order_handover_2', [
+        { connectionId: sourceId, outcome: 'applied' },
+      ]);
+
+      await notificationService().notifyDispatched({ shipmentId, moment: 'on-handover' });
+
+      expect(stubs.source.writebackCalls).toEqual([]);
+      expect(stubs.dest.writebackCalls).toHaveLength(1);
+    });
   });
 
   describe('POST /shipments/:id/notify-dispatched (#769 HTTP endpoint)', () => {
