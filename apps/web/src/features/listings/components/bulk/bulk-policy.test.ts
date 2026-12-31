@@ -501,6 +501,12 @@ describe('a card-linked variant moved to another category (#4035)', () => {
     expect(blockersFor(moved)).toContain('card-category-mismatch');
   });
 
+  it('should list the mismatch chip exactly once (#4797)', () => {
+    const moved = makeVariant('ol_variant_1', { override: { overrides: { categoryId: 'cat-2' } } });
+    const chips = blockersFor(moved).filter((b) => b === 'card-category-mismatch');
+    expect(chips).toHaveLength(1);
+  });
+
   it('should stay ready when the chosen category is the card category', () => {
     const same = makeVariant('ol_variant_1', { override: { overrides: { categoryId: 'cat-1' } } });
     expect(blockersFor(same)).not.toContain('card-category-mismatch');
