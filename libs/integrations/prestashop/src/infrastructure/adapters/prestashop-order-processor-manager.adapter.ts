@@ -36,6 +36,7 @@ import type {
   FulfillmentStatusSnapshot,
   OrderCreateStockEffect,
 } from '@openlinker/core/orders';
+import { resolveDestinationLineIds } from '@openlinker/core/orders';
 import {
   extractTrackingFromCarriers,
   extractTrackingFromOrder,
@@ -824,17 +825,15 @@ export class PrestashopOrderProcessorManagerAdapter
   }
 
   /**
-   * Resolve each order line to the shop's product and combination (#4773).
+   * Resolve each order line to the shop's product and combination (#4773,
+   * #4795), through the shared {@link resolveDestinationLineIds} rule.
    *
-   * A product the shop holds in its own catalogue has the `Product` /
-   * `ProductVariant` mappings its catalogue sync wrote, and that answer comes
-   * first, so such a product resolves exactly as before. A product OpenLinker
-   * published to the shop has neither: its only record is the `ShopProduct`
-   * mapping the publish wrote for the variant. It names the shop product, and
-   * for a variant published as a combination also the combination
-   * (`{productId}:{combinationId}`, #4728). That record is keyed on the variant,
-   * so a line with no variant cannot use it: the base product of a product with
-   * a choice is not the item the buyer ordered.
+   * A product the shop holds in its own catalogue resolves through the
+   * `Product` / `ProductVariant` mappings its catalogue sync wrote, exactly as
+   * before. A product OpenLinker published to the shop resolves through the
+   * `ShopProduct` mapping of the variant, which names the shop product and, for
+   * a variant published as a combination, also the combination
+   * (`{productId}:{combinationId}`, #4728).
    *
    * A published variant's shop product is stored under the variant id, because
    * two variants of one product can be two shop products
@@ -848,18 +847,12 @@ export class PrestashopOrderProcessorManagerAdapter
     const externalVariantIds = new Map<string, string | number>();
 
     for (const item of order.items) {
-      const catalogueProductId = await this.findExternalId(
-        CORE_ENTITY_TYPE.Product,
-        item.productId
-      );
-      if (catalogueProductId !== undefined) {
-        externalProductIds.set(item.productId, catalogueProductId);
+      const ids = await resolveDestinationLineIds(this.identifierMapping, this.connection.id, item);
+
+      if (ids.source === 'catalogue' && ids.productId !== undefined) {
+        externalProductIds.set(item.productId, ids.productId);
         if (item.variantId) {
-          const catalogueVariantId = await this.findExternalId(
-            CORE_ENTITY_TYPE.ProductVariant,
-            item.variantId
-          );
-          if (catalogueVariantId === undefined) {
+          if (ids.variantId === undefined) {
             // #3472 — a genuinely missing mapping used to fall through silently
             // and `toPrestashopProductAttributeId(undefined)` collapsed it to 0
             // ("no combination"), so a size-M order for a product WITH
@@ -877,16 +870,15 @@ export class PrestashopOrderProcessorManagerAdapter
               undefined
             );
           }
-          externalVariantIds.set(item.variantId, catalogueVariantId);
+          externalVariantIds.set(item.variantId, ids.variantId);
         }
         continue;
       }
 
-      const published = item.variantId
-        ? parsePrestashopShopId(
-            await this.findExternalId(CORE_ENTITY_TYPE.ShopProduct, item.variantId)
-          )
-        : null;
+      const published =
+        ids.source === 'published' && item.variantId !== undefined
+          ? parsePrestashopShopId(ids.listingId)
+          : null;
       if (item.variantId === undefined || published === null) {
         throw new PrestashopApiException(
           `Product not found in PrestaShop: ${item.productId} (no external ID mapping for connection ${this.connection.id})`,
@@ -901,16 +893,6 @@ export class PrestashopOrderProcessorManagerAdapter
     }
 
     return { externalProductIds, externalVariantIds };
-  }
-
-  /** This connection's external id for an OpenLinker id, if it has one. */
-  private async findExternalId(
-    entityType: string,
-    internalId: string
-  ): Promise<string | undefined> {
-    const externalIds = await this.identifierMapping.getExternalIds(entityType, internalId);
-    return externalIds.find((e: { connectionId: string }) => e.connectionId === this.connection.id)
-      ?.externalId;
   }
 
   /**

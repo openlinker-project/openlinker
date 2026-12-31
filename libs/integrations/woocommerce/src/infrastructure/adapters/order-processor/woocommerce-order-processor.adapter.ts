@@ -91,11 +91,11 @@ import type {
   OrderCreateStockEffect,
   DispatchCarrierHint,
 } from '@openlinker/core/orders';
-import type { IdentifierMappingPort, Connection, ExternalIdMapping } from '@openlinker/core/identifier-mapping';
+import type { IdentifierMappingPort, Connection } from '@openlinker/core/identifier-mapping';
 import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
 import type { CustomerProjectionRepositoryPort, AddressType } from '@openlinker/core/customers';
 import type { IMappingConfigService } from '@openlinker/core/mappings';
-import { PAYMENT_STATUS, readBuyerTaxId } from '@openlinker/core/orders';
+import { PAYMENT_STATUS, readBuyerTaxId, resolveDestinationLineIds } from '@openlinker/core/orders';
 import { taxRatePercentToFraction } from '@openlinker/core/invoicing';
 import {
   splitShippingAcrossRates,
@@ -284,7 +284,16 @@ export class WooCommerceOrderProcessorAdapter
       );
     }
 
-    // Step 1 — extract and validate buyer email from order metadata.
+    // Step 1 — the store's tax classes (#3505), then the line items. `null` =
+    // WooCommerce does not calculate taxes, and the payload stays exactly as it
+    // was before. Lines resolve before the customer step, so an order with a line
+    // the store cannot sell leaves no customer behind (#4795). Throws on any
+    // unresolvable or corrupted mapping, or on a gross-priced line with no
+    // resolvable tax rate (#3470), or on a rate no store tax class gives (#3505).
+    const taxClasses = await this.taxClassResolver.load();
+    const lineItems = await this.resolveLineItems(order, taxClasses);
+
+    // Step 2 — extract and validate buyer email from order metadata.
     // OrderSyncService populates metadata.buyerEmail from the source order's
     // customerEmail (#948); absent in hash-only PII mode or emailless sources.
     const rawEmail = order.metadata?.buyerEmail;
@@ -295,7 +304,7 @@ export class WooCommerceOrderProcessorAdapter
       );
     }
 
-    // Step 2 — resolve or provision WC customer (delegated to the provisioner,
+    // Step 3 — resolve or provision WC customer (delegated to the provisioner,
     // which serializes concurrent provisioning for the same buyer under a lock).
     const firstName = order.billingAddress?.firstName ?? order.shippingAddress?.firstName ?? '';
     const lastName = order.billingAddress?.lastName ?? order.shippingAddress?.lastName ?? '';
@@ -309,21 +318,12 @@ export class WooCommerceOrderProcessorAdapter
       identifierMapping: this.identifierMapping,
     });
 
-    // Step 2b — reuse-tracked address provisioning (best-effort; #1552). Records
+    // Step 3b — reuse-tracked address provisioning (best-effort; #1552). Records
     // the WC customer's inline billing/shipping address for reuse without ever
     // aborting order creation. Skipped for guest orders (customer_id = 0).
     if (customerId > 0 && order.customerId) {
       await this.provisionAddresses(order, order.customerId, customerId);
     }
-
-    // Step 2c — the store's tax classes (#3505). `null` = WooCommerce does not
-    // calculate taxes, and the payload stays exactly as it was before.
-    const taxClasses = await this.taxClassResolver.load();
-
-    // Step 3 — resolve line items (throws on any unresolvable or corrupted
-    // mapping, or on a gross-priced line with no resolvable tax rate — #3470,
-    // or on a rate no store tax class gives — #3505).
-    const lineItems = await this.resolveLineItems(order, taxClasses);
 
     // Step 4 — build shipping lines, resolving the operator's carrier mapping
     // (#3471) — mirrors PrestaShop's resolveExternalCarrierId. A mixed-rate
@@ -921,10 +921,11 @@ export class WooCommerceOrderProcessorAdapter
 
   /**
    * Resolves all order items to WC line items.
-   * Throws WooCommerceResourceNotFoundException if any product or variant mapping is missing
-   * or contains a corrupted (non-integer) external ID — silent partial orders are not acceptable.
+   * Throws WooCommerceResourceNotFoundException if a line names no product the store holds,
+   * or a mapping contains a corrupted (non-integer) external ID — silent partial orders are
+   * not acceptable. See {@link resolveLineTarget} for how a line finds its product.
    *
-   * N+1 trade-off: calls getExternalIds once per item (product + optionally variant).
+   * N+1 trade-off: reads the identifier mappings once per item and entity type.
    * IdentifierMappingPort has no batch-read method today; acceptable for MVP.
    *
    * **Tax treatment (#3470).** WooCommerce REST stores `line_items.subtotal` /
@@ -951,72 +952,7 @@ export class WooCommerceOrderProcessorAdapter
     const lineItems: WooCommerceLineItemRequest[] = [];
 
     for (const item of items) {
-      // Resolve product
-      const productIds = await this.identifierMapping.getExternalIds(
-        CORE_ENTITY_TYPE.Product,
-        item.productId,
-      );
-      const productMapping = productIds.find((e: ExternalIdMapping) => e.connectionId === this.connection.id);
-      if (!productMapping) {
-        throw new WooCommerceResourceNotFoundException(
-          `No WC product mapping for OL product ${item.productId} on connection ${this.connection.id}`,
-          CORE_ENTITY_TYPE.Product,
-          item.productId,
-          this.connection.id,
-        );
-      }
-      let productId: number;
-      try {
-        productId = toPositiveInt(productMapping.externalId, 'product id');
-      } catch (err) {
-        if (err instanceof WooCommerceInvalidIdentifierException) {
-          throw new WooCommerceResourceNotFoundException(
-            `Corrupted mapping: "${productMapping.externalId}" is not a valid positive integer WC ID for ${CORE_ENTITY_TYPE.Product} ${item.productId}`,
-            CORE_ENTITY_TYPE.Product,
-            item.productId,
-            this.connection.id,
-          );
-        }
-        throw err;
-      }
-
-      // Resolve variant (optional)
-      let variationId: number | undefined;
-      if (item.variantId) {
-        const variantIds = await this.identifierMapping.getExternalIds(
-          CORE_ENTITY_TYPE.ProductVariant,
-          item.variantId,
-        );
-        const variantMapping = variantIds.find((e: ExternalIdMapping) => e.connectionId === this.connection.id);
-        if (!variantMapping) {
-          throw new WooCommerceResourceNotFoundException(
-            `No WC variant mapping for OL variant ${item.variantId} on connection ${this.connection.id}`,
-            CORE_ENTITY_TYPE.ProductVariant,
-            item.variantId,
-            this.connection.id,
-          );
-        }
-        if (isSyntheticVariantExternalId(variantMapping.externalId)) {
-          // Synthetic variant of a simple product (`product:{wcId}` — same
-          // convention as PrestaShop; the inventory adapter strips this
-          // prefix too). Simple products have no WC variation — the line
-          // item is the product itself, so variation_id stays unset.
-        } else {
-          try {
-            variationId = toPositiveInt(variantMapping.externalId, 'variation id');
-          } catch (err) {
-            if (err instanceof WooCommerceInvalidIdentifierException) {
-              throw new WooCommerceResourceNotFoundException(
-                `Corrupted mapping: "${variantMapping.externalId}" is not a valid positive integer WC ID for ${CORE_ENTITY_TYPE.ProductVariant} ${item.variantId}`,
-                CORE_ENTITY_TYPE.ProductVariant,
-                item.variantId,
-                this.connection.id,
-              );
-            }
-            throw err;
-          }
-        }
-      }
+      const { productId, variationId } = await this.resolveLineTarget(item);
 
       // Pin buyer-paid price via subtotal/total. WC REST line_items.price is read-only
       // (reflects catalog price); subtotal/total carry the actual buyer-paid amounts.
@@ -1055,6 +991,93 @@ export class WooCommerceOrderProcessorAdapter
     }
 
     return lineItems;
+  }
+
+  /**
+   * The WC product (and variation) an order line names, through the shared
+   * {@link resolveDestinationLineIds} rule (#4795).
+   *
+   * A product the store holds in its own catalogue resolves through the
+   * `Product` / `ProductVariant` mappings its catalogue sync wrote, exactly as
+   * before: the variant mapping is required for a variant line, and the
+   * synthetic `product:{wcId}` variant of a simple product names no variation.
+   *
+   * A product OpenLinker published to the store resolves through the
+   * `ShopProduct` mapping of the variant. When the product's variants were
+   * published as one variable product, that mapping names the variation and
+   * the product's own `ShopProduct` mapping names the parent. Otherwise it
+   * names a simple product.
+   */
+  private async resolveLineTarget(item: OrderItem): Promise<{ productId: number; variationId?: number }> {
+    const ids = await resolveDestinationLineIds(this.identifierMapping, this.connection.id, item);
+
+    if (ids.source === 'catalogue') {
+      if (ids.productId === undefined) {
+        throw this.lineNotFound(
+          `No WC product mapping for OL product ${item.productId} on connection ${this.connection.id}`,
+          CORE_ENTITY_TYPE.Product,
+          item.productId,
+        );
+      }
+      const productId = this.toWcId(ids.productId, CORE_ENTITY_TYPE.Product, item.productId);
+      if (!item.variantId) {
+        return { productId };
+      }
+      if (ids.variantId === undefined) {
+        throw this.lineNotFound(
+          `No WC variant mapping for OL variant ${item.variantId} on connection ${this.connection.id}`,
+          CORE_ENTITY_TYPE.ProductVariant,
+          item.variantId,
+        );
+      }
+      if (isSyntheticVariantExternalId(ids.variantId)) {
+        // Synthetic variant of a simple product (`product:{wcId}` — same
+        // convention as PrestaShop; the inventory adapter strips this
+        // prefix too). Simple products have no WC variation — the line
+        // item is the product itself, so variation_id stays unset.
+        return { productId };
+      }
+      return {
+        productId,
+        variationId: this.toWcId(ids.variantId, CORE_ENTITY_TYPE.ProductVariant, item.variantId),
+      };
+    }
+
+    if (ids.source === 'none' || ids.listingId === undefined || item.variantId === undefined) {
+      throw this.lineNotFound(
+        `No WC product mapping for OL product ${item.productId} on connection ${this.connection.id}`,
+        CORE_ENTITY_TYPE.Product,
+        item.productId,
+      );
+    }
+    const listingId = this.toWcId(ids.listingId, CORE_ENTITY_TYPE.ShopProduct, item.variantId);
+    if (ids.parentListingId === undefined || ids.parentListingId === ids.listingId) {
+      return { productId: listingId };
+    }
+    return {
+      productId: this.toWcId(ids.parentListingId, CORE_ENTITY_TYPE.ShopProduct, item.productId),
+      variationId: listingId,
+    };
+  }
+
+  private lineNotFound(message: string, entityType: string, internalId: string): WooCommerceResourceNotFoundException {
+    return new WooCommerceResourceNotFoundException(message, entityType, internalId, this.connection.id);
+  }
+
+  /** A mapped WC id as a positive integer; a corrupted mapping reads as not found. */
+  private toWcId(externalId: string, entityType: string, internalId: string): number {
+    try {
+      return toPositiveInt(externalId, `${entityType} id`);
+    } catch (err) {
+      if (err instanceof WooCommerceInvalidIdentifierException) {
+        throw this.lineNotFound(
+          `Corrupted mapping: "${externalId}" is not a valid positive integer WC ID for ${entityType} ${internalId}`,
+          entityType,
+          internalId,
+        );
+      }
+      throw err;
+    }
   }
 
   /**
