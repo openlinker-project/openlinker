@@ -224,6 +224,23 @@ describe('ShopifyProductPublisherAdapter', () => {
       expect(variables.input.metafields[0]).toMatchObject({ value: 'v1' });
     });
 
+    it('should write the parameters of a product in no collection as metafields (#4772)', async () => {
+      const h = build();
+      h.query.mockResolvedValueOnce({ c0: null });
+      h.mutate.mockResolvedValueOnce({ product: product() });
+
+      await h.adapter.publishProduct(
+        cmd({ parameters: [{ id: 'Material', values: ['Cotton'], section: 'product' }] }),
+      );
+
+      const call = h.mutate.mock.calls.find((c: unknown[]) => c[2] === 'metafieldsSet') as
+        | [string, { metafields: Array<Record<string, unknown>> }, string]
+        | undefined;
+      expect(call?.[1].metafields).toEqual([
+        expect.objectContaining({ ownerId: 'gid://shopify/Product/5', value: 'Cotton' }),
+      ]);
+    });
+
     it('should adopt the product a timed-out create already made instead of creating a second one', async () => {
       const h = build();
       h.query

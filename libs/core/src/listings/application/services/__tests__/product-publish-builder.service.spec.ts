@@ -434,7 +434,7 @@ describe('ProductPublishBuilderService', () => {
     expect(command.parameters).toEqual(override);
   });
 
-  it('should treat an empty destinationCategoryIds override as explicit uncategorised (#1831)', async () => {
+  it('should project the features of a product the operator left without a category (#4772)', async () => {
     const command = await service.buildPublishProductCommand({
       ...baseInput,
       destinationCategoryIds: [],
@@ -442,22 +442,25 @@ describe('ProductPublishBuilderService', () => {
 
     expect(shopAdapter.provisionCategory).not.toHaveBeenCalled();
     expect(command.destinationCategoryIds).toEqual([]);
-    // No category ⇒ projection skipped (unless parameters overridden separately).
-    expect(projection.project).not.toHaveBeenCalled();
+    expect(projection.project).toHaveBeenCalledWith(
+      expect.objectContaining({ destinationCategoryId: null, destinationCapability: 'ProductPublisher' })
+    );
+    expect(command.parameters).toEqual([{ id: 'Brand', values: ['Acme'], section: 'product' }]);
   });
 
-  it('should publish uncategorised when the shop adapter is not a CategoryProvisioner', async () => {
+  it('should publish uncategorised with its features when the shop adapter is not a CategoryProvisioner', async () => {
     delete shopAdapter.provisionCategory; // not a provisioner
 
     const command = await service.buildPublishProductCommand(baseInput);
 
     expect(command.destinationCategoryIds).toEqual([]);
-    // No category ⇒ no projection ⇒ no parameters.
-    expect(projection.project).not.toHaveBeenCalled();
-    expect(command.parameters).toBeUndefined();
+    expect(projection.project).toHaveBeenCalledWith(
+      expect.objectContaining({ destinationCategoryId: null })
+    );
+    expect(command.parameters).toEqual([{ id: 'Brand', values: ['Acme'], section: 'product' }]);
   });
 
-  it('should publish uncategorised when the master cannot report categories', async () => {
+  it('should publish uncategorised with its features when the master cannot report categories', async () => {
     productMaster.getProductCategories.mockRejectedValue(
       new Error('Get product categories is not implemented in MVP.')
     );
@@ -466,6 +469,15 @@ describe('ProductPublishBuilderService', () => {
 
     expect(command.destinationCategoryIds).toEqual([]);
     expect(shopAdapter.provisionCategory).not.toHaveBeenCalled();
+    expect(command.parameters).toEqual([{ id: 'Brand', values: ['Acme'], section: 'product' }]);
+  });
+
+  it('should omit parameters when nothing projects for a product without a category', async () => {
+    projection.project.mockResolvedValue({ parameters: [], unmappedSourceKeys: ['Colour'], unresolvedRequired: [] });
+
+    const command = await service.buildPublishProductCommand({ ...baseInput, destinationCategoryIds: [] });
+
+    expect(command.parameters).toBeUndefined();
   });
 
   it('should throw when the variant is not found', async () => {

@@ -718,4 +718,65 @@ describe('AttributeProjectionService', () => {
       expect(result.unmappedSourceKeys).toEqual(['Fabric']);
     });
   });
+
+  describe('a product without a category (#4772)', () => {
+    const uncategorised = (
+      attributes: Record<string, string>
+    ): Parameters<AttributeProjectionService['project']>[0] => ({
+      ...input(attributes),
+      destinationCategoryId: null,
+    });
+
+    it('should apply connection-wide mappings and skip category-scoped ones', async () => {
+      service = build(passthroughAdapter(), [
+        mapping('Colour', 'Color'),
+        mapping('Fabric', 'Material', { destinationCategoryId: CAT }),
+      ]);
+
+      const result = await service.project(uncategorised({ Colour: 'Red', Fabric: 'Cotton' }));
+
+      expect(result.parameters).toEqual([{ id: 'Color', values: ['Red'], section: 'offer' }]);
+      expect(result.unmappedSourceKeys).toEqual(['Fabric']);
+    });
+
+    it('should apply rules without a category scope and skip category-scoped ones', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [
+          rule('Brand', { kind: 'fixed', value: 'Acme' }),
+          rule('Season', { kind: 'fixed', value: 'Winter' }, { destinationCategoryId: CAT }),
+        ]
+      );
+
+      const result = await service.project(uncategorised({}));
+
+      expect(result.parameters).toEqual([{ id: 'Brand', values: ['Acme'], section: 'offer' }]);
+    });
+
+    it('should send unmapped attributes under their own names when asked to', async () => {
+      service = build(passthroughAdapter(), []);
+
+      const result = await service.project({
+        ...uncategorised({ Fabric: 'Cotton' }),
+        passThroughUnmapped: { exceptNames: [] },
+      });
+
+      expect(result.parameters).toEqual([{ id: 'Fabric', values: ['Cotton'], section: 'offer' }]);
+    });
+
+    it('should send nothing to a destination that declares its parameters per category', async () => {
+      const adapter = ownsAdapter([param({ id: 'p-color', name: 'Color' })]) as {
+        fetchCategoryParameters: jest.Mock;
+      };
+      service = build(adapter, [mapping('Colour', 'Color')], [rule('Brand', { kind: 'fixed', value: 'Acme' })]);
+
+      const result = await service.project(uncategorised({ Colour: 'Red' }));
+
+      expect(adapter.fetchCategoryParameters).not.toHaveBeenCalled();
+      expect(result.parameters).toEqual([]);
+      expect(result.unresolvedRequired).toEqual([]);
+      expect(result.unmappedSourceKeys).toEqual(['Colour']);
+    });
+  });
 });
