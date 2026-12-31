@@ -40,7 +40,7 @@ import type { FulfillmentTaskFilters } from '../api/fulfillment.types';
  * carrying `?locationId=` is now ignored rather than half-honoured; the API
  * still accepts the param for the day multi-warehouse work brings it back.
  */
-export const FULFILLMENT_FILTER_PARAMS = ['orderId'] as const;
+export const FULFILLMENT_FILTER_PARAMS = ['orderId', 'salesSpaceId'] as const;
 
 export type FulfillmentFilterParam = (typeof FULFILLMENT_FILTER_PARAMS)[number];
 
@@ -55,6 +55,7 @@ export function readFulfillmentFilters(params: URLSearchParams): FulfillmentTask
     // param, and sending `orderId=` would filter to the orders whose id is the
     // empty string — i.e. none — while the page reported itself unfiltered.
     orderId: orderId || undefined,
+    salesSpaceId: params.get('salesSpaceId') || undefined,
   };
 }
 
@@ -76,7 +77,7 @@ export function readFulfillmentOffset(params: URLSearchParams): number {
  * worklist claim to be filtered.
  */
 export function hasActiveFulfillmentFilters(filters: FulfillmentTaskFilters): boolean {
-  return filters.orderId !== undefined;
+  return filters.orderId !== undefined || filters.salesSpaceId !== undefined;
 }
 
 /**

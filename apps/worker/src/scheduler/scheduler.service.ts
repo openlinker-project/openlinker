@@ -1349,7 +1349,7 @@ export class SchedulerService implements OnModuleDestroy {
 
   /**
    * Register the pass that drives again the orders which waited for their
-   * account's shop or firm (#4671, ADR-093). Once for the deployment: which
+   * account's shop or sales space (#4671, ADR-093). Once for the deployment: which
    * accounts wait is read from the orders. A quiet tick is one indexed read.
    */
   private registerOrdersAwaitingShopResumeTask(): void {

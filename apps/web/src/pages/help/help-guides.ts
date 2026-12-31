@@ -9,7 +9,7 @@
  */
 import { filterByQuery } from '../../shared/lib/client-search';
 
-export const HelpAreaValues = ['orders', 'products', 'stock', 'sales', 'analytics'] as const;
+export const HelpAreaValues = ['connections', 'orders', 'products', 'stock', 'sales', 'analytics'] as const;
 export type HelpArea = (typeof HelpAreaValues)[number];
 
 export interface HelpEntryMeta {

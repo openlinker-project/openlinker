@@ -115,6 +115,12 @@ export class FulfillmentWorkResponseDto {
       'snapshot names none. Deliberately NOT a fallback to orderId, which is on this row anyway.',
   })
   orderReference!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'The connection the order came in through (#4667); null when the order is gone.',
+  })
+  sourceConnectionId!: string | null;
   @ApiPropertyOptional({ nullable: true }) locationId!: string | null;
   @ApiPropertyOptional({
     nullable: true,

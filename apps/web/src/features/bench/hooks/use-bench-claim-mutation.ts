@@ -24,6 +24,7 @@ import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/r
 import { useApiClient } from '../../../app/api/api-client-provider';
 import type { BenchClaimNextResult, BenchClaimResult } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
+import { useBenchSalesSpace } from './bench-sales-space-context';
 
 export function useBenchClaimMutation(): UseMutationResult<BenchClaimResult, Error, string> {
   const apiClient = useApiClient();
@@ -38,11 +39,12 @@ export function useBenchClaimMutation(): UseMutationResult<BenchClaimResult, Err
 }
 
 export function useBenchClaimNextMutation(): UseMutationResult<BenchClaimNextResult, Error, void> {
+  const { salesSpaceId } = useBenchSalesSpace();
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => apiClient.bench.claimNext(),
+    mutationFn: () => apiClient.bench.claimNext(salesSpaceId),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: benchQueryKeys.all });
     },

@@ -113,7 +113,7 @@ export interface IOrderProvisioningResumeService {
   }): Promise<MultipackReleaseResult>;
 
   /**
-   * Re-drive the orders that wait for their account's shop or firm (ADR-093),
+   * Re-drive the orders that wait for their account's shop or sales space (ADR-093),
    * for every account whose orders would no longer wait. Same budget, keyset
    * paging and never-throws contract as {@link resumeMultipackHeldOrders}, per
    * account.

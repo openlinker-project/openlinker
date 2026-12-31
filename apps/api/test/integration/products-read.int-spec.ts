@@ -315,6 +315,46 @@ describe('Products Read API Integration — currency persistence', () => {
     const getRepo = (): ProductRepositoryPort =>
       harness.getApp().get<ProductRepositoryPort>(PRODUCT_REPOSITORY_TOKEN);
 
+    it('should show the products of the shops a sales space owns or uses, and of no other', async () => {
+      const dataSource = harness.getDataSource();
+      const repo = harness.getApp().get<ProductRepositoryPort>(PRODUCT_REPOSITORY_TOKEN);
+      const [own, shared, foreign] = await Promise.all([
+        seedProduct(dataSource),
+        seedProduct(dataSource),
+        seedProduct(dataSource),
+      ]);
+      const salesSpaces: { id: string }[] = await dataSource.query(
+        `INSERT INTO "sales_spaces" ("name", "nameKey") VALUES ('A', 'a'), ('B', 'b') RETURNING "id"`
+      );
+      const [a, b] = salesSpaces.map((salesSpace) => salesSpace.id);
+      const shopOf = async (salesSpaceId: string, productId: string): Promise<string> => {
+        const [{ id }]: { id: string }[] = await dataSource.query(
+          `INSERT INTO "connections" ("platformType", "name", "status", "config", "credentialsRef", "salesSpaceId")
+           VALUES ('prestashop', $1, 'active', '{}', '', $2) RETURNING "id"`,
+          [productId, salesSpaceId]
+        );
+        await dataSource.query(
+          `INSERT INTO "identifier_mappings" ("entityType", "internalId", "externalId", "platformType", "connectionId")
+           VALUES ('Product', $1, '1', 'prestashop', $2)`,
+          [productId, id]
+        );
+        return id;
+      };
+      await shopOf(a, own.id);
+      const sharedShop = await shopOf(b, shared.id);
+      await shopOf(b, foreign.id);
+      await dataSource.query(
+        `INSERT INTO "connection_sales_space_shares" ("connectionId", "salesSpaceId") VALUES ($1, $2)`,
+        [sharedShop, a]
+      );
+
+      const page = { limit: 10, offset: 0 };
+      const rows = await repo.findManyRows({ salesSpaceId: a }, page);
+      expect(rows.map((p) => p.id).sort()).toEqual([own.id, shared.id].sort());
+      expect(await repo.countMany({ salesSpaceId: a })).toBe(2);
+      expect(await repo.countMany({ salesSpaceId: b })).toBe(2);
+    });
+
     it('should scope rows and countMany to the one product when combined with search and pagination', async () => {
       const dataSource = harness.getDataSource();
       const target = await seedProduct(dataSource, { name: 'Peek Target Mug', sku: 'SKU-PEEK-1' });

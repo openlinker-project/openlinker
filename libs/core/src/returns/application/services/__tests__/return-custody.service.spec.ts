@@ -14,7 +14,7 @@
  *
  * @module application/services
  */
-import { singleFirmScopeService } from '@openlinker/core/firms/testing';
+import { singleSalesSpaceScopeService } from '@openlinker/core/sales-spaces/testing';
 import { ReturnLine } from '../../../domain/entities/return-line.entity';
 import { ReturnLineEvent } from '../../../domain/entities/return-line-event.entity';
 import { ReturnRecord } from '../../../domain/entities/return-record.entity';
@@ -230,7 +230,7 @@ describe('ReturnCustodyService', () => {
       lock as never,
       inventory as never,
       inventoryService as never,
-      singleFirmScopeService()
+      singleSalesSpaceScopeService()
     );
   });
 
@@ -490,7 +490,7 @@ describe('ReturnCustodyService', () => {
         lock as never,
         inventory as never,
         inventoryService as never,
-        singleFirmScopeService(),
+        singleSalesSpaceScopeService(),
         { emit } as never
       );
 
@@ -513,7 +513,7 @@ describe('ReturnCustodyService', () => {
         lock as never,
         inventory as never,
         inventoryService as never,
-        singleFirmScopeService(),
+        singleSalesSpaceScopeService(),
         { emit: jest.fn(() => Promise.reject(new Error('down'))) } as never
       );
 
@@ -587,7 +587,7 @@ describe('ReturnCustodyService', () => {
         lock as never,
         inventory as never,
         inventoryService as never,
-        singleFirmScopeService(),
+        singleSalesSpaceScopeService(),
         { emit } as never
       );
     }

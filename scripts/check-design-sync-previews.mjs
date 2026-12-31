@@ -60,6 +60,7 @@ const ALLOWED_WITHOUT_PREVIEW = {
   TabsContent: 'Tabs',
   TabsList: 'Tabs',
   TabsTrigger: 'Tabs',
+  TooltipAnimatedContent: 'Tooltip',
   TooltipContent: 'Tooltip',
   TooltipProvider: 'a provider, renders nothing of its own',
   TooltipTrigger: 'Tooltip',

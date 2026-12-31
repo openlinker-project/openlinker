@@ -78,7 +78,6 @@ export const allegroPlugin: OpenLinkerPlugin = definePlugin({
         wizard: allegroSetupRoute,
         code: 'AL',
         place: 'sales',
-        counts: 'accounts',
         order: 1,
         jobs: {
           get offers(): string {

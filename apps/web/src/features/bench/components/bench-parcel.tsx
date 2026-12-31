@@ -86,6 +86,7 @@ import { useBenchInteractive } from '../hooks/use-bench-interactive';
 import { useBenchWelcomeNonce } from '../hooks/bench-welcome-context';
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { ShippingNoticeList } from '../../orders';
+import { useBenchSalesSpace } from '../hooks/bench-sales-space-context';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { normaliseOrderCode } from '../lib/bench-open-by-scan';
 import type { BenchScanClassification } from '../api/bench-work.types';
@@ -249,6 +250,7 @@ export function BenchParcelView({
   const stationLayout = useBenchStationLayout();
   const boxSlot = useBenchBoxSlot();
   const inlineBoxRef = useRef<HTMLDivElement | null>(null);
+  const { salesSpaceId } = useBenchSalesSpace();
   const workList = useBenchWorkQuery();
   const seed = workList.data?.works.find((row) => row.workId === workId);
   const stageCopy = useMessages('bench').stage;
@@ -733,6 +735,11 @@ export function BenchParcelView({
       .classifyScan(value.trim())
       .catch((): BenchScanClassification => ({ kind: 'unknown', productName: null }))
       .then(({ kind, productName }) => {
+        if (kind === 'other-sales-space') {
+          setAnswer(makeAnswer('warn', 'Lock', stageCopy.nobox.otherSpaceTitle, stageCopy.nobox.otherSpaceSub));
+          playScanSound('failed');
+          return;
+        }
         if (kind !== 'waybill') {
           raiseWrongItem(kind === 'product' ? productName : null);
           return;
@@ -981,7 +988,7 @@ export function BenchParcelView({
       });
     } else if (rule === 'nextMine') {
       void apiClient.bench
-        .listWork()
+        .listWork(salesSpaceId)
         .then((list) => {
           const mine = list.works.find(
             (work) =>

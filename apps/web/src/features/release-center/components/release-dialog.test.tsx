@@ -109,6 +109,27 @@ describe('ReleaseDialog', () => {
     });
   });
 
+  it('should list the guides of the update after the steps, and offer them without any step', async () => {
+    const user = userEvent.setup();
+    const props = {
+      open: true, version: '0.26.0', date: null, highlights: [], overflow: 0, guideIds: ['sales-spaces', 'no-such-guide'],
+      canWriteSteps: false, onClose: vi.fn(), onFullChangelog: vi.fn(),
+    };
+    const start = vi.fn();
+    const first = render(<ReleaseDialog {...props} rows={[row]} onStartGuide={start} />);
+    await user.click(screen.getByText('Go to the guide'));
+    expect(screen.getByText('Sales spaces')).toBeInTheDocument();
+    expect(screen.queryByText('no-such-guide')).toBeNull();
+    expect(screen.getByText('What to set up after the update')).toBeInTheDocument();
+    first.unmount();
+
+    render(<ReleaseDialog {...props} rows={[]} onStartGuide={start} />);
+    await user.click(screen.getByText('Go to the guide'));
+    expect(screen.queryByText('What to set up after the update')).toBeNull();
+    await user.click(screen.getByText('Start guide'));
+    expect(start).toHaveBeenCalledWith([], false);
+  });
+
   it('should say an administrator is needed and offer no write wording to a non-admin', async () => {
     const user = userEvent.setup();
     render(<Harness canWriteSteps={false} />);

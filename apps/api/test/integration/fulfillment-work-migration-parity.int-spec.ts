@@ -112,10 +112,10 @@ const TABLES = [
   // three migration-only FKs (CASCADE and SET NULL) that `synchronize` never builds.
   'user_release_state',
   'release_item_states',
-  // #4670: firms. A PARTIAL unique index (one default firm) and three
+  // #4670: sales spaces. A PARTIAL unique index (one default sales space) and three
   // migration-only FKs.
-  'firms',
-  'connection_firm_shares',
+  'sales_spaces',
+  'connection_sales_space_shares',
 ] as const;
 
 const COLUMNS_SQL = `
@@ -619,9 +619,9 @@ describe('Fulfillment Work — migration/entity schema parity', () => {
       FK_release_item_states_user: 'ON DELETE CASCADE',
       FK_release_item_states_acted_by: 'ON DELETE SET NULL',
       FK_inventory_locations_owner_connection: 'ON DELETE SET NULL',
-      // #4670: a firm that still uses a shared carrier must not vanish.
-      FK_connection_firm_shares_connection: 'ON DELETE CASCADE',
-      FK_connection_firm_shares_firm: 'ON DELETE RESTRICT',
+      // #4670: a sales space that still uses a shared carrier must not vanish.
+      FK_connection_sales_space_shares_connection: 'ON DELETE CASCADE',
+      FK_connection_sales_space_shares_sales_space: 'ON DELETE RESTRICT',
       FK_reservations_inventory_item: 'ON DELETE RESTRICT',
     };
     for (const fk of foreignKeys) {

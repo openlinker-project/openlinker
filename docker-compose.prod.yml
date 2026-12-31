@@ -29,7 +29,7 @@ x-service: &service
 # (#1497). Docker pulls the published image, and builds it from this checkout
 # when it cannot be pulled or when `--build` is given.
 x-app-image: &app-image
-  image: ghcr.io/openlinker-project/app:${OL_VERSION:-0.25.0} # x-release-please-version
+  image: ghcr.io/openlinker-project/app:${OL_VERSION:-0.26.0} # x-release-please-version
   build:
     context: .
     target: app
@@ -197,7 +197,7 @@ services:
 
   web:
     <<: *service
-    image: ghcr.io/openlinker-project/web:${OL_VERSION:-0.25.0} # x-release-please-version
+    image: ghcr.io/openlinker-project/web:${OL_VERSION:-0.26.0} # x-release-please-version
     build:
       context: .
       dockerfile: apps/web/Dockerfile

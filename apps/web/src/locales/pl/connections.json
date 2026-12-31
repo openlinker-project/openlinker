@@ -337,7 +337,7 @@
     "ariaLabel": "{name}, {platform}",
     "sandboxLabel": "{platform} (sandbox)",
     "title": "{name} - {platform}",
-    "titleWithFirm": "{title}, {firm}"
+    "titleWithSalesSpace": "{title}, {salesSpace}"
   },
   "connectionConfigPanel": {
     "empty": "Nie ustawiono żadnych wartości konfiguracji.",
