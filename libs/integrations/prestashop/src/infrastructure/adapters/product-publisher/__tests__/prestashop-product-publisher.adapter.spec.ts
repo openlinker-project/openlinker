@@ -1226,6 +1226,23 @@ describe('PrestashopProductPublisherAdapter', () => {
       expect(featureList?.product_feature).toHaveLength(2);
     });
 
+    it('should attach the features of a product without a category (#4772)', async () => {
+      withFeaturesMock(client);
+
+      await adapter.publishProduct(
+        baseCommand({
+          destinationCategoryIds: [],
+          parameters: [{ id: 'brand', values: ['Acme'], section: 'offer' }],
+        }),
+      );
+
+      const productBody = client.createResource.mock.calls.find((c) => c[0] === 'products')?.[1];
+      const featureList = (productBody?.associations as Record<string, unknown>)
+        ?.product_features as { product_feature: unknown[] } | undefined;
+      expect(productBody?.id_category_default).toBe('2');
+      expect(featureList?.product_feature).toHaveLength(1);
+    });
+
     it('should hard-fail and not create the product when feature lookup throws', async () => {
       client.listResources.mockImplementation((resource: string) => {
         if (resource === 'product_features')

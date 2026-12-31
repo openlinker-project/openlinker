@@ -418,6 +418,16 @@ describe('WooCommerceProductPublisherAdapter', () => {
       expect(body.attributes).toEqual([{ name: 'Color', options: ['Red'], visible: true }]);
     });
 
+    it('should send the attributes of a product without a category (#4772)', async () => {
+      http.post.mockResolvedValue({ id: 42, status: 'publish' });
+
+      await adapter.publishProduct(baseCommand({ destinationCategoryIds: [] }));
+
+      const body = http.post.mock.calls[0][1] as Record<string, unknown>;
+      expect(body.categories).toBeUndefined();
+      expect(body.attributes).toEqual([{ name: 'Color', options: ['Red'], visible: true }]);
+    });
+
     it('should omit the attributes key entirely when no param has free-text values (#1846 fix 2)', async () => {
       http.post.mockResolvedValue({ id: 41, status: 'publish' });
 

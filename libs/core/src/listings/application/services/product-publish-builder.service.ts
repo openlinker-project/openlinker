@@ -460,8 +460,9 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
   /**
    * Project the source attributes into neutral `OfferParameter[]` and gate
    * on unresolved required destination parameters (all sections — shops have no
-   * offer/product split). `destinationCategoryId` null (uncategorised) ⇒ skip
-   * projection (no category schema to project against).
+   * offer/product split). A product without a destination category is projected
+   * too (#4772): a shop stores attributes without a category, and the adapter
+   * reports any it cannot take as a warning.
    */
   private async projectParameters(
     input: BuildPublishProductCommandInput,
@@ -471,9 +472,6 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     metadata: AttributeProjectionMetadata,
     passThroughUnmapped: AttributeProjectionInput['passThroughUnmapped']
   ): Promise<OfferParameter[]> {
-    if (!destinationCategoryId) {
-      return [];
-    }
     const projection = await this.attributeProjection.project({
       sourceConnectionId,
       destinationConnectionId: input.connectionId,

@@ -109,7 +109,15 @@ export class AttributeProjectionService implements IAttributeProjectionService {
     const rules = await this.mappingConfig.getAttributeMappingRules(destinationConnectionId);
     const ruleByName = this.resolveRuleContributions(rules, input, usedSourceKeys);
 
-    if (isCategoryParametersReader(adapter)) {
+    if (isCategoryParametersReader(adapter) && destinationCategoryId === null) {
+      // The schema is read per category, so with no category no parameter can be
+      // matched. The values are left out, and every attribute is reported unmapped.
+      usedSourceKeys.clear();
+      this.logger.warn(
+        `Sent no parameters for a product without a category (destination=${destinationConnectionId}): ` +
+          'the destination declares its parameters per category'
+      );
+    } else if (isCategoryParametersReader(adapter) && destinationCategoryId !== null) {
       const params = await adapter.fetchCategoryParameters({ categoryId: destinationCategoryId });
       for (const param of params) {
         const rule = ruleByName.get(this.normalize(param.name));
@@ -215,7 +223,7 @@ export class AttributeProjectionService implements IAttributeProjectionService {
       const present = attributes[key] !== undefined && attributes[key] !== '';
       if (!present || usedSourceKeys.has(key)) return false;
       this.logger.debug(
-        `Unmapped source attribute "${key}" (destination=${destinationConnectionId}, category=${destinationCategoryId})`
+        `Unmapped source attribute "${key}" (destination=${destinationConnectionId}, category=${destinationCategoryId ?? 'none'})`
       );
       return true;
     });
@@ -275,11 +283,12 @@ export class AttributeProjectionService implements IAttributeProjectionService {
    * Source-scope the mappings and collapse to one per source attribute key,
    * with a per-category mapping (`destinationCategoryId === category`) taking
    * precedence over the connection-wide default (`destinationCategoryId === null`).
+   * With no category, only the connection-wide mappings apply.
    */
   private selectApplicableMappings(
     all: AttributeMapping[],
     sourceConnectionId: string,
-    destinationCategoryId: string
+    destinationCategoryId: string | null
   ): Map<string, AttributeMapping> {
     const byKey = new Map<string, AttributeMapping>();
     for (const mapping of all) {

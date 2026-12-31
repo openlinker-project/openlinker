@@ -21,7 +21,12 @@ import type { AttributeMappingRuleKind, PlaceValueSource } from '@openlinker/cor
 export interface AttributeProjectionInput {
   sourceConnectionId: string;
   destinationConnectionId: string;
-  destinationCategoryId: string;
+  /**
+   * `null` when the product has no destination category (#4772). Then only
+   * connection-wide mappings and rules without a category scope apply, and a
+   * destination that reads a schema per category gets no parameters.
+   */
+  destinationCategoryId: string | null;
   /** The variant's descriptive attributes (e.g. `{ Color: 'Red' }`). */
   attributes: Record<string, string>;
   /**
