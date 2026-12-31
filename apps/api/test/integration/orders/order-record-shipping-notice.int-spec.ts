@@ -91,6 +91,24 @@ describe('Shipping notice column (integration, #4383)', () => {
     expect(record?.shippingNotice[SOURCE]?.detail).toHaveLength(200);
   });
 
+  it('should keep the warning and withoutTracking of an ok entry (#4796)', async () => {
+    const order = await createTestOrderRecord(harness.getDataSource());
+    await repository.recordShippingNotice(order.internalOrderId, SOURCE, {
+      state: 'ok',
+      at: AT,
+      warning: 'tracking-not-recorded',
+      withoutTracking: true,
+    });
+
+    const record = await repository.findById(order.internalOrderId);
+    expect(record?.shippingNotice[SOURCE]).toEqual({
+      state: 'ok',
+      at: AT,
+      warning: 'tracking-not-recorded',
+      withoutTracking: true,
+    });
+  });
+
   it('should keep the column when the order is upserted afterwards', async () => {
     const order = await createTestOrderRecord(harness.getDataSource());
     await repository.recordShippingNotice(order.internalOrderId, SOURCE, { state: 'ok', at: AT });

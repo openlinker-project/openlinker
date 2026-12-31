@@ -3760,6 +3760,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       state: entry.state,
       at: entry.at,
       ...(entry.detail !== undefined ? { detail: truncateShippingNoticeDetail(entry.detail) } : {}),
+      ...(entry.warning !== undefined ? { warning: entry.warning } : {}),
+      ...(entry.withoutTracking === true ? { withoutTracking: true as const } : {}),
     };
     await this.repository.query(
       `UPDATE "order_records" SET "shippingNotice" = ` +
