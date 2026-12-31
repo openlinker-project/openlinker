@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CSSProperties } from 'react';
 import { ConnectionChip } from './ConnectionChip';
-import { firmColorVars } from '../lib/firm-color';
-import { FirmTagsContext } from '../lib/firm-tags';
+import { salesSpaceColorVars } from '../lib/sales-space-color';
+import { SalesSpaceTagsContext } from '../lib/sales-space-tags';
 import { SYSTEM_CONNECTION_ID } from '../api/connections.types';
 import { createAuthenticatedSessionAdapter, renderWithProviders } from '../../../test/test-utils';
 
@@ -247,22 +247,22 @@ describe('ConnectionChip', () => {
     expect(await screen.findByRole('link')).toHaveAttribute('href', `/connections/${CONNECTION_ID}`);
   });
 
-  describe('with a firm', () => {
+  describe('with a sales space', () => {
     const TAGS = new Map([
-      [CONNECTION_ID, { name: 'Sklep Ani', style: firmColorVars('#c2416b') as CSSProperties }],
+      [CONNECTION_ID, { name: 'Sklep Ani', style: salesSpaceColorVars('#c2416b') as CSSProperties }],
     ]);
     const chip = (onNavigate?: () => void): HTMLElement => {
       renderWithProviders(
-        <FirmTagsContext.Provider value={TAGS}>
+        <SalesSpaceTagsContext.Provider value={TAGS}>
           <ConnectionChip connectionId={CONNECTION_ID} name="Erli Demo" channel={CHANNEL} onNavigate={onNavigate} />
-        </FirmTagsContext.Provider>,
+        </SalesSpaceTagsContext.Provider>,
       );
       return screen.getByRole('link', { name: 'Sklep Ani, Erli Demo, Erli' });
     };
 
-    it('should carry the colour and the name of the firm', () => {
+    it('should carry the colour and the name of the sales space', () => {
       const link = chip();
-      expect(link.style.getPropertyValue('--firm-hue-light')).toBe('#c2416b');
+      expect(link.style.getPropertyValue('--sales-space-hue-light')).toBe('#c2416b');
       expect(link.querySelector('.connection-chip__tab')).toHaveTextContent('Sklep Ani');
     });
 

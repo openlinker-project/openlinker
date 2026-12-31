@@ -173,6 +173,17 @@ export class BenchPackerNoteResponseDto {
   @ApiProperty() createdAt!: string;
 }
 
+export class BenchSalesSpaceResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null for the default sales space nobody has named.',
+  })
+  name!: string | null;
+  @ApiProperty() color!: string;
+}
+
 /** The sales channel the order came from (#4367): its source connection. */
 export class BenchShippingNoticeEntryResponseDto {
   @ApiProperty() connectionId!: string;
@@ -187,6 +198,12 @@ export class BenchChannelResponseDto {
   name!: string;
   @ApiProperty({ description: "The connection's platform, for the chip's logo" })
   platformType!: string;
+  @ApiProperty({
+    type: BenchSalesSpaceResponseDto,
+    nullable: true,
+    description: 'The sales space of the connection (#4667); null when there is only one.',
+  })
+  salesSpace!: BenchSalesSpaceResponseDto | null;
 }
 
 /**

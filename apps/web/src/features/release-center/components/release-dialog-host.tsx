@@ -23,8 +23,12 @@ import { useReleaseStateQuery, useReleaseCenterEnabled } from '../hooks/use-rele
 import { useReleaseStepRows } from '../hooks/use-release-step-rows';
 import { subscribeToWhatsNewRequests } from '../lib/release-center-requests';
 import { useTour, type TourStepInput } from '../tour/tour-context';
+import { compareVersions } from '../lib/compare-versions';
+import { showcaseSeenOf } from '../lib/release-notifications';
 import { shouldOpenDialog } from '../lib/should-open-dialog';
+import { expandShowcase } from '../tour/tour-request-steps';
 import { buildDialogHighlights, type ReleaseStepRow } from '../lib/release-dialog-content';
+import { useReleaseCenterView } from './release-center-provider';
 import { ReleaseDialog } from './release-dialog';
 
 export const WHATS_NEW_PATH = '/whats-new';
@@ -61,6 +65,20 @@ export function ReleaseDialogHost(): ReactElement | null {
   const cursor = state?.cursor?.lastSeenVersion ?? null;
   const skipDialog = state?.cursor?.skipDialog === true;
   const rows = useReleaseStepRows(cursor);
+  const view = useReleaseCenterView();
+  /** The guides this update brought and the person has not seen; the bell keeps the older ones. */
+  const guides = useMemo(
+    () =>
+      view && cursor
+        ? view.showcases.filter(
+            ({ showcase, itemKey }) =>
+              showcase.introducedIn !== undefined &&
+              compareVersions(showcase.introducedIn, cursor) > 0 &&
+              !showcaseSeenOf(view.state, itemKey)
+          )
+        : [],
+    [view, cursor]
+  );
 
   const decision = useMemo(
     () => shouldOpenDialog(cursor, APP_VERSION, changelog.releases, RELEASE_STEPS),
@@ -113,6 +131,7 @@ export function ReleaseDialogHost(): ReactElement | null {
       highlights={content.highlights}
       overflow={content.overflow}
       rows={rows}
+      guideIds={guides.map((guide) => guide.showcase.id)}
       canWriteSteps={canWriteSteps}
       onClose={close}
       onFullChangelog={(skip) => {
@@ -122,7 +141,10 @@ export function ReleaseDialogHost(): ReactElement | null {
       onStartGuide={(openRows, skip) => {
         close(skip);
         // Without the right to change settings the rows still list every step, but the walk skips the ones whose page is closed.
-        const steps = walkableSteps(rowsToTourSteps(openRows), canWriteSteps);
+        const steps = [
+          ...walkableSteps(rowsToTourSteps(openRows), canWriteSteps),
+          ...guides.flatMap(expandShowcase),
+        ];
         if (steps.length === 0) {
           void navigate(WHATS_NEW_PATH);
           return;

@@ -461,6 +461,10 @@
       "detail": "Zestaw w tym zamówieniu zawiera pozycje o różnych stawkach VAT, ale brakuje stawki lub ceny potrzebnej do jego rozbicia, więc nic nie wystawiono. Popraw stawkę lub cenę w sklepie; zamówienie zostanie ponowione przy następnej aktualizacji.",
       "short": "Zestawu nie można rozbić"
     },
+    "fraud-review-hold": {
+      "detail": "Zamówienie jest wstrzymane do weryfikacji nadużyć. Dokument wystawimy po zdjęciu wstrzymania.",
+      "short": "Czeka na weryfikację"
+    },
     "line-total-mismatch": {
       "detail": "Pozycje zamówienia nie sumują się do podanej w nim sumy, więc nie można automatycznie wystawić dokumentu. Zwykle przyczyną jest rabat, który marketplace naliczył na całe zamówienie.",
       "short": "Kwoty się nie sumują"
@@ -2027,9 +2031,9 @@
       "detail": "Żadna reguła nie pasuje, a ten kraj jest ustawiony tak, by wstrzymywać zamówienia bez pasującej reguły. Nic nie zostanie wystawione, dopóki nie dodasz reguły albo nie zmienisz tego, co dzieje się z pozostałymi zamówieniami.",
       "short": "Wstrzymane ustawieniem kraju"
     },
-    "issuer-of-another-firm": {
-      "detail": "Ustawienia kierują to zamówienie do programu innej firmy, więc nic nie zostało wystawione. Ustaw dla tego kanału program jego firmy.",
-      "short": "Wystawca innej firmy"
+    "issuer-of-another-sales-space": {
+      "detail": "Ustawienia kierują to zamówienie do programu z innej przestrzeni sprzedaży, więc nic nie zostało wystawione. Ustaw dla tego kanału program z tej samej przestrzeni.",
+      "short": "Wystawca z innej przestrzeni"
     },
     "net-priced-order": {
       "detail": "Reguła porównuje sumę zamówienia, ale to zamówienie jest wycenione netto. Porównanie jest niemożliwe, więc zamówienie jest wstrzymane.",
@@ -2051,9 +2055,9 @@
       "detail": "Kierowanie wysyła to zamówienie do połączenia, które jest wyłączone, zostało usunięte albo nie może już wystawić tego dokumentu, więc nic nie zostało wystawione. Włącz to połączenie ponownie albo skieruj regułę na inne połączenie.",
       "short": "Połączenie niedostępne"
     },
-    "source-without-firm": {
-      "detail": "Nie wiadomo, do której firmy należy konto, na którym złożono zamówienie, więc nic nie zostało wystawione. Przypisz konto do firmy w Połączeniach.",
-      "short": "Konto bez firmy"
+    "source-without-sales-space": {
+      "detail": "Połączenie, z którego przyszło zamówienie, nie należy do żadnej przestrzeni sprzedaży, więc nic nie zostało wystawione. Przypisz je w Połączeniach.",
+      "short": "Połączenie bez przestrzeni"
     },
     "threshold-currency-mismatch": {
       "detail": "Reguła ustawia limit w innej walucie niż waluta tego zamówienia. Przy kierowaniu kwoty nigdy nie są przeliczane, więc zamówienie jest wstrzymane.",

@@ -30,6 +30,7 @@ import { FulfillmentParcelClosureNotifierService } from './application/services/
 import { AutoDispatchController } from './http/auto-dispatch.controller';
 import { FulfillmentWorkController } from './http/fulfillment-work.controller';
 import { RoutingDecisionController } from './http/routing-decision.controller';
+import { UsersApiModule } from '../users/users.module';
 
 @Module({
   // Every cross-context join this board needs happens HERE, never inside
@@ -63,6 +64,7 @@ import { RoutingDecisionController } from './http/routing-decision.controller';
     CoreSyncModule,
     CoreMappingsModule,
     CoreIdentifierMappingModule,
+    UsersApiModule,
   ],
   // `RoutingDecisionController` (#2731) reads one order's routing decision
   // through the core reaper service; it needs nothing beyond CoreFulfillmentModule.

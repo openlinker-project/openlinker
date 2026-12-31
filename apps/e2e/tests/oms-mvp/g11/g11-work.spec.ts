@@ -90,9 +90,9 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     const shot = test.info().outputPath('work-1.png');
     await page.screenshot({ path: shot, fullPage: true });
     await test.info().attach('WORK-1', { path: shot, contentType: 'image/png' });
-    // The coverage meter belongs to the work list (M30 worklist), not to the Products banner.
+    // What margin covers is said on the work list, not in the Products banner.
     await page.goto('/products/cost-prices');
-    await expect(page.getByTestId('cost-coverage-meter').first()).toBeAttached();
+    await expect(page.getByText(/^Margin covers/)).toBeVisible();
   });
 
   test('WORK-2 dismissing the banner lasts for the session, a new session shows it again', async ({ openAs, ctx, http }) => {
@@ -174,10 +174,9 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     const list = new CostWorklistPage(page);
     await page.goto(`/products/cost-prices?tab=all&q=${encodeURIComponent(a2.sku)}`);
     await expect(list.row(a2.sku)).toBeVisible();
-    await list.addInline(a2.sku, '3.21', 'PLN');
-    await expect(list.saved(a2.sku)).toBeVisible();
-    // A saved row shows the saved note in place of the cost cell until the list is reloaded.
-    await expect(list.saved(a2.sku)).toContainText('3.21');
+    await list.enterCost(a2.sku, '3.21');
+    await expect(list.saved(a2.sku)).toHaveText('Saved');
+    await expect(list.costInput(a2.sku)).toHaveValue('3.21');
     expect(variantCostRow(ctx.db, a2.variantId)?.netUnitCost).toBe('3.2100');
     expect(
       ctx.db.scalar(`SELECT count(*) FROM order_line_items WHERE "variantId" = '${a2.variantId}' AND "costState" = 'recorded'`),
@@ -185,7 +184,7 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     ).toBe(snapshotsBefore);
   });
 
-  test('WORK-6 bulk fill: preview, save, and the existing costs stay untouched', async ({ openAs, ctx, http }) => {
+  test('WORK-6 bulk fill saves, and the existing costs stay untouched', async ({ openAs, ctx, http }) => {
     const { psA, psB, psC } = ctx.setup.products;
     const a2 = psA?.variants.A2;
     const b1 = psB?.variants.B1;
@@ -206,9 +205,6 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     await expect(list.bulkBar).toBeVisible();
     await list.openBulk();
     await list.fillBulk('2.50', 'PLN');
-    await expect(list.bulkPreview).toBeVisible();
-    const preview = (await list.bulkPreview.textContent()) ?? '';
-    test.info().annotations.push({ type: 'bulk-preview-copy', description: preview.trim() });
     const patch = page.waitForResponse((r) => r.url().includes('/products/variants/cost') && r.request().method() === 'PATCH');
     await list.saveBulk();
     expect((await patch).status()).toBe(200);
@@ -234,8 +230,8 @@ test.describe('G11 WORK - cost banners and work list @g11', () => {
     }
     await list.openBulk();
     await list.fillBulk('-5');
-    await list.saveBulk();
     await expect(list.bulkError).toBeVisible();
+    await expect(list.bulkSave).toBeDisabled();
     for (const v of [a2!, c1!]) expect(variantCostRow(ctx.db, v.variantId)?.netUnitCost).toBeNull();
   });
 

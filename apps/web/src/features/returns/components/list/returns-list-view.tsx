@@ -26,6 +26,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  FilterSection,
   ListPagination,
   ListToolbar,
   PageLayout,
@@ -38,14 +39,12 @@ import { formatAmount } from '../../../../shared/format/format-amount';
 import { formatDayMonth } from '../../../../shared/format/format-date';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { DataTableSkeleton } from '../../../../shared/ui/data-table-skeleton';
-import {
-  ListFilters,
-  ListSearch,
-  RadioFilterSection,
-} from '../../../../shared/ui/list-filters-panel';
+import { ListFilters, ListSearch } from '../../../../shared/ui/list-filters-panel';
+import { SearchableSelect } from '../../../../shared/ui/searchable-select';
 import { describeApiError } from '../../../../shared/api/describe-api-error';
 import { useDebouncedValue } from '../../../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../../connections';
+import { useSalesSpaceNames } from '../../../sales-spaces';
 import { refundSendTargetOf } from '../../../orders';
 import {
   ColumnsPanel,
@@ -104,6 +103,7 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   const rawTab = params.get('tab') ?? '';
   const tab: ReturnListTab = isReturnListTab(rawTab) ? rawTab : 'todo';
   const urlSearch = params.get('search') ?? '';
+  const space = params.get('salesSpaceId');
   const channel = params.get('sourceConnectionId');
   const offset = Number(params.get('offset') ?? 0) || 0;
 
@@ -122,6 +122,8 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
         if (value === null || value === '') next.delete(key);
         else next.set(key, value);
         if (key !== 'offset') next.delete('offset');
+        // The channel belonged to the space that was picked before.
+        if (key === 'salesSpaceId') next.delete('sourceConnectionId');
         return next;
       },
       { replace: true }
@@ -130,12 +132,18 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
   };
 
   const list = useReturnsQuery(
-    { tab, ...(search ? { search } : {}), ...(channel ? { sourceConnectionId: channel } : {}) },
+    {
+      tab,
+      ...(search ? { search } : {}),
+      ...(space ? { salesSpaceId: space } : {}),
+      ...(channel ? { sourceConnectionId: channel } : {}),
+    },
     { limit: PAGE_SIZE, offset },
     true,
     true
   );
   const connections = useConnectionsQuery();
+  const spaces = useSalesSpaceNames();
   const channels = (connections.data ?? []).filter((c) =>
     c.enabledCapabilities.includes('OrderSource')
   );
@@ -226,15 +234,28 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        for (const key of ['search', 'sourceConnectionId', 'offset']) next.delete(key);
+        for (const key of ['search', 'salesSpaceId', 'sourceConnectionId', 'offset']) next.delete(key);
         return next;
       },
       { replace: true }
     );
   };
-  const filtered = search !== '' || channel !== null;
+  const filtered = search !== '' || space !== null || channel !== null;
 
   const chips: ActiveFilterChip[] = [];
+  const pickedSpace =
+    space === null
+      ? undefined
+      : (spaces.find((s) => s.id === space)?.name ?? copy.unknownSalesSpace);
+  if (pickedSpace !== undefined) {
+    chips.push({
+      key: 'space',
+      label: copy.salesSpaceLabel,
+      value: pickedSpace,
+      valueText: pickedSpace,
+      onRemove: () => setParam('salesSpaceId', null),
+    });
+  }
   const pickedChannel = channels.find((c) => c.id === channel)?.name;
   if (channel !== null && pickedChannel !== undefined) {
     chips.push({
@@ -358,14 +379,48 @@ export function ReturnsListView({ canWrite }: { canWrite: boolean }): ReactEleme
           }
           filters={
             <ListFilters activeCount={chips.length} onClearAll={clearFilters}>
-              <RadioFilterSection
+              {spaces.length > 1 || space !== null ? (
+                <FilterSection
+                  title={copy.salesSpaceLabel}
+                  summary={pickedSpace ?? copy.allSalesSpaces}
+                  active={space !== null}
+                  defaultOpen
+                >
+                  <SearchableSelect
+                    aria-label={copy.salesSpaceLabel}
+                    value={space ?? ''}
+                    onChange={(e) => setParam('salesSpaceId', e.target.value)}
+                  >
+                    <option value="">{copy.allSalesSpaces}</option>
+                    {spaces.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                </FilterSection>
+              ) : null}
+              <FilterSection
                 title={copy.channelLabel}
-                anyLabel={copy.allChannels}
-                value={channel}
-                options={channels.map((c) => ({ value: c.id, label: c.name }))}
-                onChange={(value) => setParam('sourceConnectionId', value)}
+                summary={pickedChannel ?? copy.allChannels}
+                active={channel !== null}
                 defaultOpen
-              />
+              >
+                <SearchableSelect
+                  aria-label={copy.channelLabel}
+                  value={channel ?? ''}
+                  onChange={(e) => setParam('sourceConnectionId', e.target.value)}
+                >
+                  <option value="">{copy.allChannels}</option>
+                  {channels
+                    .filter((c) => space === null || c.salesSpaceId === space)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </SearchableSelect>
+              </FilterSection>
             </ListFilters>
           }
           columns={<ColumnsPanel {...view.columnsPanel} />}

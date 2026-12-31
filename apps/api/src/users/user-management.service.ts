@@ -205,6 +205,16 @@ export class UserManagementService implements IUserManagementService {
     this.logger.log(`Pack station label set: ${userId} -> ${normalised ?? '(cleared)'}`);
   }
 
+  async getPackSalesSpaces(userId: string): Promise<readonly string[] | null> {
+    const user = await this.userRepository.findById(userId);
+    return user?.role === 'packer' ? user.packSalesSpaceIds : null;
+  }
+
+  async setPackSalesSpaces(userId: string, salesSpaceIds: readonly string[] | null): Promise<void> {
+    await this.requireUser(userId);
+    await this.userRepository.updatePackSalesSpaces(userId, salesSpaceIds);
+  }
+
   async getDisplayNames(userIds: readonly string[]): Promise<Map<string, string>> {
     // UserRepositoryPort has no by-ids read; callers pass one page's distinct
     // actors (at most a page size), so this is a bounded set of PK lookups.

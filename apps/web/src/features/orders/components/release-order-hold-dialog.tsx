@@ -21,7 +21,7 @@ import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, D
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { OrderHold, ProvisioningResume } from '../api/orders.types';
 import { describeHoldWriteError } from '../lib/order-hold-errors';
-import { describeProvisioningResume, holdReasonLabel } from '../lib/order-hold.types';
+import { describeProvisioningResume, holdPlacerLabel, holdReasonLabel } from '../lib/order-hold.types';
 import { useReleaseOrderHoldMutation } from '../hooks/use-release-order-hold-mutation';
 import { HOLD_NOTE_MAX_LENGTH } from './place-order-hold-dialog.schema';
 import type { ReleaseOrderHoldFormValues } from './order-form.types';
@@ -43,7 +43,7 @@ type ReleaseDialogCopy = ResolvedCopy<Messages['orders']>['holds']['releaseDialo
 
 /** When the hold was placed and, when recorded, by whom. */
 function renderPlacedAt(hold: OrderHold, copy: ReleaseDialogCopy): ReactNode {
-  const actor = hold.placedByService ?? hold.placedByUserId;
+  const actor = holdPlacerLabel(hold);
   const time = (): ReactNode => <TimeDisplay iso={hold.placedAt} format="relative" />;
   if (!actor) return time();
   return renderRich(
@@ -63,6 +63,8 @@ export function ReleaseOrderHoldDialog({
   const mutation = useReleaseOrderHoldMutation();
   const holds = useMessages('orders').holds;
   const copy = holds.releaseDialog;
+  const blocklistTitle = useMessages('buyer-blocklist').card.title;
+  const noteMissing = useMessages('errors').codes.HOLD_RELEASE_NOTE_REQUIRED;
 
   // §6.4: a note is mandatory when a USER releases a hold a SERVICE placed.
   //
@@ -72,10 +74,17 @@ export function ReleaseOrderHoldDialog({
   // is the safe direction; ASSERTING who placed it is not — see the description
   // below, which no longer says so.
   const placerUnknown = hold.placedByService == null && hold.placedByUserId == null;
-  const noteRequired = hold.placedByService != null || placerUnknown;
+  // #3597: a blocklist match needs a note whoever placed the hold. The copy for a
+  // service-placed hold would be false on one a user placed, so that case has its own.
+  const userPlacedMatch = Boolean(hold.blocklistHits?.length) && hold.placedByUserId != null;
+  const noteRequired = hold.placedByService != null || placerUnknown || userPlacedMatch;
   const schema = useMemo(
-    () => buildReleaseOrderHoldSchema(noteRequired, holds.validation),
-    [noteRequired, holds]
+    () =>
+      buildReleaseOrderHoldSchema(
+        noteRequired,
+        userPlacedMatch ? { ...holds.validation, releaseNoteRequired: noteMissing } : holds.validation
+      ),
+    [noteRequired, userPlacedMatch, noteMissing, holds]
   );
 
   const form = useForm<ReleaseOrderHoldFormValues>({
@@ -151,9 +160,11 @@ export function ReleaseOrderHoldDialog({
             description={
               placerUnknown
                 ? copy.noteDescriptionPlacerUnknown
-                : noteRequired
-                  ? copy.noteDescriptionRequired
-                  : copy.noteDescriptionOptional
+                : userPlacedMatch
+                  ? blocklistTitle
+                  : noteRequired
+                    ? copy.noteDescriptionRequired
+                    : copy.noteDescriptionOptional
             }
           >
             <Textarea rows={3} maxLength={HOLD_NOTE_MAX_LENGTH} {...form.register('note')} />

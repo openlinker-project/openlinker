@@ -191,6 +191,8 @@ export interface ReturnIngestionAvailability {
 /** Every field optional; an absent field does not filter. */
 export interface ReturnFilters {
   sourceConnectionId?: string;
+  /** Every connection of one sales space. */
+  salesSpaceId?: string;
   bucket?: ReturnBucket;
   /**
    * One order's returns (#2640) — the order-detail returns panel.

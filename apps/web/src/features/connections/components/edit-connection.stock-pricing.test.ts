@@ -178,3 +178,20 @@ describe('mergeStructuredIntoConfig — #3142 sourceOverrides preservation', () 
     expect(result.pricingRule).toEqual({ type: 'markup', percent: 25 });
   });
 });
+
+describe('channel currency merge (#3152)', () => {
+  it('should write the chosen currency and keep the rest of the config', () => {
+    expect(mergeStructuredIntoConfig({ siteUrl: 'https://a.pl' }, { channelCurrency: 'EUR' })).toEqual({
+      siteUrl: 'https://a.pl',
+      currency: 'EUR',
+    });
+  });
+
+  it('should write an explicit null for automatic, so the old value cannot survive', () => {
+    expect(mergeStructuredIntoConfig({ currency: 'EUR' }, { channelCurrency: '' }).currency).toBeNull();
+  });
+
+  it('should leave the currency alone when the field is not part of the save', () => {
+    expect(mergeStructuredIntoConfig({ currency: 'EUR' }, {}).currency).toBe('EUR');
+  });
+});

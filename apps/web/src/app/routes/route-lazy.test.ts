@@ -196,10 +196,13 @@ const lazyRoutes = collectLazyRoutes([
  *
  * Merged with main: 109 (this branch) + 1 (#831 courier handover, net of #4472) = 110.
  * Merged with main again: + 1 (#3775 payment kinds, `orders/payments`) = 111.
+ * #4702 adds the Fakturownia setup page (`connections/new/fakturownia`) = 112.
+ * + 1 (#3152 price changes page, `listings/price-changes`) = 113.
+ * + 1 (#3599 buyer blocklist, `settings/buyer-blocklist`) = 114.
  *
- * #4690 adds the InPost Buy setup page (`connections/new/inpost-vonhalsky`), from 111 to 112.
+ * #4690 adds the InPost Buy setup page (`connections/new/inpost-vonhalsky`), from 114 to 115.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 112;
+const EXPECTED_LAZY_ROUTE_COUNT = 115;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

@@ -61,6 +61,9 @@ export interface UserRepositoryPort {
    */
   updatePackStationLabel(userId: string, packStationLabel: string | null): Promise<void>;
 
+  /** The sales spaces a packer may pack for (#4667); `null` is all of them. */
+  updatePackSalesSpaces(userId: string, salesSpaceIds: readonly string[] | null): Promise<void>;
+
   /**
    * Stamp `lastActiveAt` to the DATABASE's clock (#3424).
    *

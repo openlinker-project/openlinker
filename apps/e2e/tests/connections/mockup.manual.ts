@@ -23,8 +23,8 @@ const MOCKUP = resolve(HERE, '../../../../docs/plans/mockups/connections-one-pag
 const SHEETS = resolve(HERE, '../../test-results/connections-sheets');
 
 type Act = (page: Page) => Promise<void>;
-const firm = (name: string): Act => async (page) => {
-  await page.locator('button.c-firm', { hasText: name }).click();
+const salesSpace = (name: string): Act => async (page) => {
+  await page.locator('button.c-sales-space', { hasText: name }).click();
   await page.locator('.m-map').waitFor();
 };
 const list: Act = async (page) => {
@@ -59,7 +59,7 @@ const STATES: Readonly<Record<string, State>> = {
   sklep: { install: 'sklep' },
   awaria: { install: 'awaria' },
   firmy: { install: 'firmy' },
-  firma: { install: 'firmy', act: firm('Kowalski') },
+  firma: { install: 'firmy', act: salesSpace('Kowalski') },
   dodaj: { install: 'sklep', act: async (page) => { await page.locator('.f-item.is-open, .c-page').getByRole('button', { name: /^(Dodaj połączenie|Add connection)$/ }).first().click(); await page.locator('.t-tile').first().waitFor(); } },
   kreator: { install: 'kreator', query: '&connect=it1', act: (page) => page.locator('.w-wrap form').first().waitFor() },
   'start: sprzedaz': { install: 'start', act: guide('Allegro') },
@@ -68,8 +68,8 @@ const STATES: Readonly<Record<string, State>> = {
   'start: faktury': { install: 'start', act: guide('Allegro', 'PrestaShop', 'InPost', 'inFakt') },
   'sklep: lista': { install: 'sklep', act: list },
   'sklep: droga': { install: 'sklep', act: async (page) => { await page.locator('.m-node', { hasText: 'moj_sklep' }).click(); await page.keyboard.press('Escape'); await page.locator('.g-way').waitFor(); } },
-  'firma: lista': { install: 'firmy', act: async (page) => { await firm('Kowalski')(page); await list(page); } },
-  'firma: stos': { install: 'firmy', act: async (page) => { await firm('Moto')(page); await page.locator('.m-pile').first().click(); } },
+  'firma: lista': { install: 'firmy', act: async (page) => { await salesSpace('Kowalski')(page); await list(page); } },
+  'firma: stos': { install: 'firmy', act: async (page) => { await salesSpace('Moto')(page); await page.locator('.m-pile').first().click(); } },
   'firmy: popraw': { install: 'firmy', act: async (page) => { await page.locator('.c-bad__row', { hasText: 'DPD' }).getByRole('button').click(); await page.getByRole('dialog').waitFor(); } },
 };
 
@@ -145,7 +145,7 @@ for (const [name, state] of Object.entries(STATES)) {
             ? `${WEB}/connections?${(state.query ?? '').slice(1)}`
             : `${mockup.url}/?panel=0&state=${state.install}${dark ? '&theme=dark' : ''}#po-zmianie`
         );
-        await page.locator('.c-page .c-firm').first().waitFor({ timeout: 30_000 });
+        await page.locator('.c-page .c-sales-space').first().waitFor({ timeout: 30_000 });
         await state.act?.(page);
         await page.mouse.move(2, 2);
         await settled(page);

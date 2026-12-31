@@ -9,6 +9,7 @@
     "packStation": "Pack station",
     "requested": "Requested",
     "role": "Role",
+    "salesSpaces": "Packs for",
     "status": "Status",
     "username": "Username"
   },
@@ -28,6 +29,17 @@
     "deniedTitle": "User management is for administrators",
     "loadFailed": "Unable to load users",
     "retry": "Retry"
+  },
+  "packSalesSpaces": {
+    "all": "All",
+    "allHint": "Also the ones you add later.",
+    "none": "None",
+    "saved": "{username} now packs for the chosen spaces.",
+    "savedTitle": "Sales spaces saved",
+    "submit": "Save",
+    "submitting": "Saving…",
+    "taken": "If you take a space away, the parcels nobody has started go back to unassigned. A started one can be finished.",
+    "title": "Sales spaces {username} packs for"
   },
   "packStation": {
     "cancel": "Cancel",
