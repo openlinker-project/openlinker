@@ -132,6 +132,16 @@ export type ShoperStockOptions = Readonly<Record<string, string>> | readonly [];
 export interface ShoperOption {
   readonly option_id: string;
   readonly translations: Readonly<Record<string, { readonly name?: string | null }>>;
+  /**
+   * The option group the option belongs to (Shoper's OpenAPI, published in the
+   * official PHP SDK; not checked on a live shop). Optional: rows captured before
+   * the publisher read it omit it.
+   */
+  readonly group_id?: string | number | null;
+  /** `select` (the default), `radio`, `color`, `text`, `file`, `checkbox` or `denomination`. */
+  readonly type?: string | null;
+  /** `"1"` when the option makes stock rows (variants); only `select`, `radio` and `color` can. */
+  readonly stock?: string | number | boolean | null;
 }
 
 /** A `GET /option-values` row (a value such as "biszkoptowy"); only what the mapper reads. */

@@ -32,6 +32,7 @@ import { ShoperInventoryMasterAdapter } from '../infrastructure/adapters/invento
 import { ShoperOrderSourceAdapter } from '../infrastructure/adapters/order-source/shoper-order-source.adapter';
 import { ShoperOrderReferenceProvider } from '../infrastructure/shop-context/shoper-order-reference.provider';
 import { ShoperParcelShippingRefusalProvider } from '../infrastructure/shop-context/shoper-parcel-shipping-refusal.provider';
+import { ShoperOptionWriteGuard } from '../infrastructure/adapters/product-publisher/shoper-option-write.guard';
 import { ShoperProductPublisherAdapter } from '../infrastructure/adapters/product-publisher/shoper-product-publisher.adapter';
 import { ShoperProductMasterAdapter } from '../infrastructure/adapters/product-master/shoper-product-master.adapter';
 import { ShoperHttpClient } from '../infrastructure/http/shoper-http-client';
@@ -122,7 +123,12 @@ export class ShoperAdapterFactory {
         productReader,
         connection,
       ),
-      productPublisher: new ShoperProductPublisherAdapter(client, shopContext, connection),
+      productPublisher: new ShoperProductPublisherAdapter(client, shopContext, connection, {
+        optionTable: new ShoperOptionTableProvider(client),
+        // Per SHOP, like the rate-limit bucket: two connections to one shop share its options.
+        optionWriteGuard: new ShoperOptionWriteGuard(cache, `shoper:variant-options-write:${base.host}`),
+        identifierMapping,
+      }),
       orderSource: new ShoperOrderSourceAdapter(
         client,
         orderReference,

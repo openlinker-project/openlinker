@@ -103,6 +103,9 @@ export const shoperAdapterManifest: AdapterMetadata = {
   defaultEnabledCapabilities: ['ProductMaster', 'InventoryMaster'],
   // Order sync start (#4265): the adapter can seed at the head, at a date, and import a range.
   orderSyncStartModes: ['now', 'from', 'all'],
+  // The publisher writes the stock and the visibility only on a record it creates
+  // when `keepShopState` is set (#4731), so the shop can follow the catalogue (#4710).
+  acceptsCatalogueStream: true,
   carrierChoice: true,
   orderWindowImport: true,
   defaultRateLimit: SHOPER_DEFAULT_RATE_LIMIT,

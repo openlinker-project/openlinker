@@ -65,10 +65,9 @@
  * @module libs/integrations/shoper/src/infrastructure/adapters/product-publisher
  * @implements {ShopProductManagerPort}
  */
-import type { Connection } from '@openlinker/core/identifier-mapping';
+import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import {
   ProductPublishRejectedException,
-  ProductPublishTargetNotFoundException,
   SHOP_PUBLICATION_STATUS,
   type CategoryProvisioner,
   type DescriptionFormat,
@@ -86,6 +85,9 @@ import {
   type ShopProductStatusReadResult,
   type ShopProductStatusReader,
   type ShopProductVisibilityWriter,
+  type ShopVariantGroupPublisher,
+  type ShopPublicationStatus,
+  type PublishProductStatus,
 } from '@openlinker/core/listings';
 import type { Category } from '@openlinker/core/products';
 import { Logger } from '@openlinker/shared/logging';
@@ -97,9 +99,12 @@ import type {
   ShoperCategoryWriteBody,
   ShoperImageWriteBody,
   ShoperPublishedProduct,
+  ShoperProductWriteBody,
   ShoperPublishedProductRead,
   ShoperVisibilityWriteBody,
 } from '../../../domain/types/shoper-product-write.types';
+import { formatShoperVariantId, parseShoperShopId } from '../../../domain/policies/shoper-variant-id.policy';
+import type { ShoperVariantStockRead } from '../../../domain/types/shoper-variant-write.types';
 import { SHOPER_ADAPTER_KEY } from '../../../shoper.constants';
 import type { ShoperHttpClient } from '../../http/shoper-http-client';
 import { fetchAllShoperRows, fetchShoperPage, SHOPER_MAX_PAGE_SIZE } from '../../http/shoper-pagination';
@@ -117,9 +122,16 @@ import {
   parseShoperCategoryIds,
   planShoperImageUploads,
 } from '../../mappers/shoper-product-write.mapper';
+import type { ShoperMapContext } from '../../mappers/shoper-product.mapper';
+import { readShoperActiveFlag } from '../../mappers/shoper-variant-write.mapper';
+import { ShoperOptionTableProvider } from '../../shop-context/shoper-option-table.provider';
 import type { ShoperShopContextProvider } from '../../shop-context/shoper-shop-context.provider';
 import { ShoperAttributePlanner } from './shoper-attribute-planner';
 import { SHOPER_DESCRIPTION_FORMAT } from './shoper-description-format';
+import { ShoperOptionWriteGuard } from './shoper-option-write.guard';
+import { reasonOf, shoperPublishRefusal, toShoperPublishError } from './shoper-publish-errors';
+import { ShoperVariantGroupWriter } from './shoper-variant-group.writer';
+import { ShoperVariantOptionResolver } from './shoper-variant-option.resolver';
 
 const PRODUCTS_PATH = '/products';
 
@@ -127,9 +139,27 @@ const CATEGORIES_PATH = '/categories';
 const IMAGES_PATH = '/product-images';
 const ATTRIBUTES_PATH = '/attributes';
 
-/** A short, token-free reason for a warning. */
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+const STOCKS_PATH = '/product-stocks';
+
+/**
+ * What a publish reports as the state after the call: the shop's own visibility
+ * when it was kept (`keepShopState`) or set, else the requested state.
+ */
+function statusOf(active: 0 | 1 | null, requested: PublishProductStatus): PublishProductStatus {
+  if (active === null) {
+    return requested;
+  }
+  return active === 1 ? 'published' : 'draft';
+}
+
+/** Collaborators the factory passes; each has a default, so the adapter also works on its own. */
+export interface ShoperProductPublisherDeps {
+  /** Reads option values; one per adapter bag. */
+  readonly optionTable?: ShoperOptionTableProvider;
+  /** Serialises option creates per shop; without it there is only the re-read after a create. */
+  readonly optionWriteGuard?: ShoperOptionWriteGuard;
+  /** Tells a variant row OpenLinker already maps to another variant from a retry of this one. */
+  readonly identifierMapping?: IdentifierMappingPort;
 }
 
 /** Whether Shoper already holds an image for the product; `main_image` is `null` when it holds none. */
@@ -144,11 +174,13 @@ export class ShoperProductPublisherAdapter
     ShopCategoryBrowser,
     ShopProductStatusReader,
     ShopAttributeReader,
-    ShopProductVisibilityWriter
+    ShopProductVisibilityWriter,
+    ShopVariantGroupPublisher
 {
   private readonly logger = new Logger(ShoperProductPublisherAdapter.name);
   private readonly categoryReader: ShoperCategoryReader;
   private readonly attributePlanner: ShoperAttributePlanner;
+  private readonly variantWriter: ShoperVariantGroupWriter;
   /**
    * The joined directory `browseCategories` filters, memoised as a PROMISE so
    * concurrent browses share one read. A failure is dropped from the memo, so
@@ -160,57 +192,90 @@ export class ShoperProductPublisherAdapter
     private readonly client: ShoperHttpClient,
     private readonly shopContext: ShoperShopContextProvider,
     private readonly connection: Connection,
+    deps: ShoperProductPublisherDeps = {},
   ) {
     this.categoryReader = new ShoperCategoryReader(client);
     this.attributePlanner = new ShoperAttributePlanner(client);
+    const resolver = new ShoperVariantOptionResolver(
+      client,
+      deps.optionTable ?? new ShoperOptionTableProvider(client),
+      deps.optionWriteGuard ?? new ShoperOptionWriteGuard(undefined, `shoper:variant-options-write:${connection.id}`),
+      this.adapterKey(),
+      connection.id,
+    );
+    this.variantWriter = new ShoperVariantGroupWriter(
+      client,
+      resolver,
+      deps.identifierMapping,
+      connection,
+      this.adapterKey(),
+    );
   }
 
   getDescriptionFormat(): DescriptionFormat {
     return SHOPER_DESCRIPTION_FORMAT;
   }
 
+  /** Shoper publishes the variants of a product as one product with a choice (#4731). */
+  publishesVariantGroups(): boolean {
+    return true;
+  }
+
   async publishProduct(cmd: PublishProductCommand): Promise<PublishProductResult> {
-    if (cmd.variantGroup !== undefined) {
+    const hasId = cmd.externalProductId != null && cmd.externalProductId !== '';
+    const ref = parseShoperShopId(cmd.externalProductId);
+    if (hasId && ref === null) {
       throw this.refuse(
-        'shoper_variants_unsupported',
-        'Publishing a product with several variants to Shoper is not supported yet: Shoper ' +
-          'variants need option values that already exist in the shop. Publish a single-variant product.',
+        'shoper_product_id_invalid',
+        `The Shoper product linked to this variant (${String(cmd.externalProductId)}) is not a Shoper id. ` +
+          'Remove the link and publish again.',
       );
     }
+    // A grouped variant with no record yet, or already a variant row, is written as one;
+    // one mapped to a product of its own (published before it had siblings) stays that.
+    if (cmd.variantGroup !== undefined && (!hasId || ref?.stockId !== undefined)) {
+      return this.publishVariant(cmd);
+    }
+    if (ref?.stockId !== undefined) {
+      // A variant of a product with choices that is now the product's only variant: it
+      // stays a row of its product rather than becoming a second product.
+      return this.publishLoneVariant(cmd, { productId: ref.productId, stockId: ref.stockId });
+    }
 
-    const isUpsert = cmd.externalProductId != null && cmd.externalProductId !== '';
+    const isUpsert = hasId;
     this.assertCategories(cmd, isUpsert);
     if (!isUpsert && (cmd.content?.title ?? '').trim().length === 0) {
       throw this.refuse('shoper_name_required', 'Shoper needs a product name to create a product.');
     }
 
-    const context = await this.shopContext.get();
-    if (context.language.length === 0) {
-      throw this.refuse(
-        'shoper_language_unknown',
-        "The shop did not report a default language, so the product's texts cannot be addressed.",
-      );
-    }
-
-    if (context.currency !== null && cmd.price.currency.toUpperCase() !== context.currency.toUpperCase()) {
-      // Writing the amount as is would put a wrong price on the storefront, so refuse.
-      throw this.refuse(
-        'shoper_currency_mismatch',
-        `The price is in ${cmd.price.currency} but the shop's currency is ${context.currency}; ` +
-          'convert the price before publishing.',
-      );
-    }
-
+    const context = await this.publishContext(cmd);
     const { body, warnings } = buildShoperProductBody(cmd, context);
-    if ((cmd.parameters?.length ?? 0) > 0) {
-      const attributePlan = await this.attributePlanner.plan(
-        cmd.parameters,
-        await this.attributeCategoryOf(cmd, isUpsert),
+    if (cmd.variantGroup !== undefined) {
+      // Published as a product of its own before its siblings existed.
+      warnings.push(
+        'This variant was published to Shoper as a separate product before, so it stays one: moving it under ' +
+          "the product with choices would change its address. To make it a choice, delete it in Shoper and " +
+          'publish again.',
       );
-      if (Object.keys(attributePlan.attributes).length > 0) {
-        body.attributes = attributePlan.attributes;
+    }
+    await this.addAttributes(cmd, body, warnings, isUpsert ? String(cmd.externalProductId) : null);
+
+    // keepShopState (#4710): an existing product keeps its stock and its visibility.
+    // The visibility is read and sent back, so the result does not depend on how
+    // Shoper treats a flag left out of an update.
+    let keptActive: 0 | 1 | null = null;
+    const keep = isUpsert && cmd.keepShopState === true;
+    if (keep) {
+      if (body.stock !== undefined) {
+        delete body.stock.stock;
       }
-      warnings.push(...attributePlan.warnings);
+      keptActive = await this.readActive(String(cmd.externalProductId), context.language);
+      const translation = body.translations[context.language];
+      if (keptActive === null) {
+        delete translation.active;
+      } else {
+        translation.active = keptActive;
+      }
     }
     this.logger.debug(
       `Publishing variant=${cmd.internalVariantId} connection=${this.connection.id} ` +
@@ -226,14 +291,129 @@ export class ShoperProductPublisherAdapter
     // returns, so a failure here would make the job retry into a SECOND product.
     const published = await this.readPublished(externalProductId);
     const externalVariantId = this.defaultStockIdOf(published, externalProductId);
-    warnings.push(...(await this.publishImages(externalProductId, cmd, isUpsert, published)));
+    warnings.push(...(await this.publishImages(externalProductId, cmd, isUpsert, published, false)));
 
     return {
       externalProductId,
-      status: cmd.status,
+      status: keep ? statusOf(keptActive, cmd.status) : cmd.status,
       ...(externalVariantId === undefined ? {} : { externalVariantId }),
       ...(warnings.length > 0 ? { warnings } : {}),
     };
+  }
+
+  /**
+   * One variant of a product with choices (#4731): the parent product and the
+   * variant's stock row are written by `ShoperVariantGroupWriter`; this method adds
+   * the content, the attributes and, for a new product, the images.
+   */
+  private async publishVariant(cmd: PublishProductCommand): Promise<PublishProductResult> {
+    if (cmd.destinationCategoryIds.length > 0 && parseShoperCategoryIds(cmd.destinationCategoryIds) === null) {
+      throw this.refuse(
+        'shoper_category_invalid',
+        `The destination category is not a Shoper category id: ${cmd.destinationCategoryIds.join(', ')}.`,
+      );
+    }
+    const context = await this.publishContext(cmd);
+    const { body, warnings } = buildShoperProductBody(cmd, context);
+    delete body.stock;
+    const knownParent =
+      parseShoperShopId(cmd.variantGroup?.externalParentProductId)?.productId ??
+      parseShoperShopId(cmd.externalProductId)?.productId ??
+      null;
+    await this.addAttributes(cmd, body, warnings, knownParent);
+
+    this.logger.debug(
+      `Publishing variant=${cmd.internalVariantId} of group=${cmd.variantGroup?.groupId} ` +
+        `connection=${this.connection.id} parent=${knownParent ?? 'new'} status=${cmd.status}`,
+    );
+    const written = await this.variantWriter.write(cmd, context, body);
+    warnings.push(...written.warnings);
+
+    // After the writes: never throws (see `publishProduct`).
+    const published = await this.readPublished(written.productId);
+    warnings.push(...(await this.publishImages(written.productId, cmd, !written.productCreated, published, true)));
+
+    return {
+      externalProductId: formatShoperVariantId(written.productId, written.stockId),
+      externalParentProductId: written.productId,
+      externalVariantId: written.stockId,
+      status: statusOf(written.active, cmd.status),
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
+  }
+
+  /** A variant row that lost its siblings: its row and its product's content are updated, its choice kept. */
+  private async publishLoneVariant(
+    cmd: PublishProductCommand,
+    ref: { productId: string; stockId: string },
+  ): Promise<PublishProductResult> {
+    this.assertCategories(cmd, true);
+    const context = await this.publishContext(cmd);
+    const { body, warnings } = buildShoperProductBody(cmd, context);
+    delete body.stock;
+    await this.addAttributes(cmd, body, warnings, ref.productId);
+    const written = await this.variantWriter.writeLoneVariant(cmd, context, body, ref);
+    warnings.push(...written.warnings);
+    return {
+      externalProductId: formatShoperVariantId(written.productId, written.stockId),
+      externalVariantId: written.stockId,
+      status: statusOf(written.active, cmd.status),
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
+  }
+
+  /** The shop language and currency a publish needs, refused when the shop cannot answer them. */
+  private async publishContext(cmd: PublishProductCommand): Promise<ShoperMapContext> {
+    const context = await this.shopContext.get();
+    if (context.language.length === 0) {
+      throw this.refuse(
+        'shoper_language_unknown',
+        "The shop did not report a default language, so the product's texts cannot be addressed.",
+      );
+    }
+    if (context.currency !== null && cmd.price.currency.toUpperCase() !== context.currency.toUpperCase()) {
+      // Writing the amount as is would put a wrong price on the storefront, so refuse.
+      throw this.refuse(
+        'shoper_currency_mismatch',
+        `The price is in ${cmd.price.currency} but the shop's currency is ${context.currency}; ` +
+          'convert the price before publishing.',
+      );
+    }
+    return context;
+  }
+
+  private async addAttributes(
+    cmd: PublishProductCommand,
+    body: ShoperProductWriteBody,
+    warnings: string[],
+    productIdToRead: string | null,
+  ): Promise<void> {
+    if ((cmd.parameters?.length ?? 0) === 0) {
+      return;
+    }
+    const attributePlan = await this.attributePlanner.plan(
+      cmd.parameters,
+      await this.attributeCategoryOf(cmd, productIdToRead),
+    );
+    if (Object.keys(attributePlan.attributes).length > 0) {
+      body.attributes = attributePlan.attributes;
+    }
+    warnings.push(...attributePlan.warnings);
+  }
+
+  /**
+   * The product's current visibility in `language`, read before an update that must
+   * keep it. A failure propagates: nothing has been written yet, so a retry is safe.
+   */
+  private async readActive(externalProductId: string, language: string): Promise<0 | 1 | null> {
+    try {
+      const { data } = await this.client.get<Pick<ShoperProduct, 'translations'> | null>(
+        `${PRODUCTS_PATH}/${encodeURIComponent(externalProductId)}`,
+      );
+      return readShoperActiveFlag(data?.translations?.[language]?.active);
+    } catch (error) {
+      throw this.toPublishError(error, externalProductId);
+    }
   }
 
   /**
@@ -246,15 +426,17 @@ export class ShoperProductPublisherAdapter
    * been written yet, and a retry is safe. A 404 is the stale mapping core
    * repairs, exactly as it would be on the write itself.
    */
-  private async attributeCategoryOf(cmd: PublishProductCommand, isUpsert: boolean): Promise<number | null> {
+  private async attributeCategoryOf(
+    cmd: PublishProductCommand,
+    externalProductId: string | null,
+  ): Promise<number | null> {
     const ids = parseShoperCategoryIds(cmd.destinationCategoryIds);
     if (ids !== null && ids.length > 0) {
       return ids[0] ?? null;
     }
-    if (!isUpsert) {
+    if (externalProductId === null) {
       return null;
     }
-    const externalProductId = String(cmd.externalProductId);
     try {
       const { data } = await this.client.get<Pick<ShoperProduct, 'category_id'> | null>(
         `${PRODUCTS_PATH}/${encodeURIComponent(externalProductId)}`,
@@ -322,6 +504,7 @@ export class ShoperProductPublisherAdapter
     cmd: PublishProductCommand,
     isUpsert: boolean,
     published: ShoperPublishedProductRead,
+    quietWhenPresent: boolean,
   ): Promise<string[]> {
     if (!/^\d+$/.test(externalProductId)) {
       return ['Product images were not sent: the product id is not a Shoper id.'];
@@ -340,7 +523,11 @@ export class ShoperProductPublisherAdapter
         return warnings;
       }
       if (hasMainImage(published.product)) {
-        warnings.push('The product already has images in Shoper, so they were left as they are.');
+        // Every variant of a product with choices publishes the same gallery; only the
+        // first one sends it, so for the others this is the expected case, not news.
+        if (!quietWhenPresent) {
+          warnings.push('The product already has images in Shoper, so they were left as they are.');
+        }
         return warnings;
       }
     }
@@ -370,19 +557,61 @@ export class ShoperProductPublisherAdapter
    * retries, and so does an answer that carries no readable visibility, which
    * is not guessed into either state.
    *
-   * No `getShopVariationStatus`: this publisher refuses multi-variant products,
-   * so no record it wrote points at a variant row.
+   * A variant of a product with choices (`{productId}:{stockId}`, #4731) is read
+   * through `getShopVariationStatus`.
    */
   async getShopProductStatus(externalProductId: string): Promise<ShopProductStatusReadResult> {
-    // An empty body is possible on a misbehaving answer; it reads as unreadable below.
-    let product: Pick<ShoperProduct, 'translations'> | null;
+    const ref = parseShoperShopId(externalProductId);
+    if (ref?.stockId !== undefined) {
+      return this.getShopVariationStatus(ref.productId, externalProductId);
+    }
+    return { publicationStatus: await this.readProductStatus(ref?.productId ?? externalProductId) };
+  }
+
+  /**
+   * The live state of one variant (#4731): `removed` when its stock row or its
+   * product is gone (Shoper's own 404), or the row now belongs to another product;
+   * `unpublished` when the row was switched off, since OpenLinker switches on every
+   * row it writes; otherwise the product's visibility.
+   */
+  async getShopVariationStatus(
+    externalParentProductId: string,
+    externalVariationId: string,
+  ): Promise<ShopProductStatusReadResult> {
+    const ref = parseShoperShopId(externalVariationId);
+    const stockId = ref?.stockId ?? externalVariationId;
+    let row: ShoperVariantStockRead | null;
     try {
-      ({ data: product } = await this.client.get<Pick<ShoperProduct, 'translations'> | null>(
-        `${PRODUCTS_PATH}/${encodeURIComponent(externalProductId)}`,
+      ({ data: row } = await this.client.get<ShoperVariantStockRead | null>(
+        `${STOCKS_PATH}/${encodeURIComponent(stockId)}`,
       ));
     } catch (error) {
       if (error instanceof ShoperApiError && error.isResourceNotFound()) {
         return { publicationStatus: SHOP_PUBLICATION_STATUS.Removed };
+      }
+      throw error;
+    }
+    const parentId = parseShoperShopId(externalParentProductId)?.productId ?? externalParentProductId;
+    if (row !== null && String(row.product_id) !== parentId) {
+      return { publicationStatus: SHOP_PUBLICATION_STATUS.Removed };
+    }
+    const productStatus = await this.readProductStatus(parentId);
+    if (productStatus === SHOP_PUBLICATION_STATUS.Published && readShoperActiveFlag(row?.active) === 0) {
+      return { publicationStatus: SHOP_PUBLICATION_STATUS.Unpublished };
+    }
+    return { publicationStatus: productStatus };
+  }
+
+  private async readProductStatus(productId: string): Promise<ShopPublicationStatus> {
+    // An empty body is possible on a misbehaving answer; it reads as unreadable below.
+    let product: Pick<ShoperProduct, 'translations'> | null;
+    try {
+      ({ data: product } = await this.client.get<Pick<ShoperProduct, 'translations'> | null>(
+        `${PRODUCTS_PATH}/${encodeURIComponent(productId)}`,
+      ));
+    } catch (error) {
+      if (error instanceof ShoperApiError && error.isResourceNotFound()) {
+        return SHOP_PUBLICATION_STATUS.Removed;
       }
       throw error;
     }
@@ -391,11 +620,11 @@ export class ShoperProductPublisherAdapter
     const publicationStatus = mapShoperProductPublicationStatus(product?.translations, language);
     if (publicationStatus === null) {
       throw new ShoperNetworkError(
-        `Shoper product ${externalProductId} reports no readable visibility for language ` +
+        `Shoper product ${productId} reports no readable visibility for language ` +
           `"${language}" (connection ${this.connection.id})`,
       );
     }
-    return { publicationStatus };
+    return publicationStatus;
   }
 
   /**
@@ -408,6 +637,8 @@ export class ShoperProductPublisherAdapter
    * survive and the operator can put it back on sale.
    */
   async setShopProductVisibility(cmd: SetShopProductVisibilityCommand): Promise<void> {
+    // A variant id (`{productId}:{stockId}`) names its product: a shop hides a whole product.
+    const productId = parseShoperShopId(cmd.externalProductId)?.productId ?? cmd.externalProductId;
     const { language } = await this.shopContext.get();
     if (language.length === 0) {
       throw this.refuse(
@@ -420,12 +651,12 @@ export class ShoperProductPublisherAdapter
       translations: { [language]: { active: cmd.visible ? 1 : 0 } },
     };
     this.logger.debug(
-      `Setting visibility=${cmd.visible ? 'active' : 'inactive'} for product=${cmd.externalProductId} ` +
+      `Setting visibility=${cmd.visible ? 'active' : 'inactive'} for product=${productId} ` +
         `connection=${this.connection.id}`,
     );
 
     try {
-      await this.client.put(`${PRODUCTS_PATH}/${encodeURIComponent(cmd.externalProductId)}`, body);
+      await this.client.put(`${PRODUCTS_PATH}/${encodeURIComponent(productId)}`, body);
     } catch (error) {
       throw this.toPublishError(error, cmd.externalProductId);
     }
@@ -679,31 +910,11 @@ export class ShoperProductPublisherAdapter
   }
 
   private refuse(code: string, message: string): ProductPublishRejectedException {
-    return new ProductPublishRejectedException(this.adapterKey(), 0, [{ code, message }]);
+    return shoperPublishRefusal(this.adapterKey(), code, message);
   }
 
-  /**
-   * An upsert onto a product Shoper says is gone is a stale mapping, which core
-   * repairs by recreating; any other 4xx is the shop refusing the payload. The
-   * transient ones (408, 429) and everything that is not a Shoper answer
-   * propagate so the job retries.
-   */
   private toPublishError(error: unknown, externalProductId: string | null): unknown {
-    if (!(error instanceof ShoperApiError)) {
-      return error;
-    }
-    if (externalProductId !== null && error.isResourceNotFound()) {
-      return new ProductPublishTargetNotFoundException(this.adapterKey(), externalProductId);
-    }
-    if (error.isAuthRejection() || error.statusCode === 408 || error.statusCode === 429) {
-      return error;
-    }
-    if (error.statusCode >= 400 && error.statusCode < 500) {
-      return new ProductPublishRejectedException(this.adapterKey(), error.statusCode, [
-        { code: error.errorCode ?? 'shoper_rejected', message: error.message },
-      ]);
-    }
-    return error;
+    return toShoperPublishError(error, externalProductId, this.adapterKey());
   }
 
   private adapterKey(): string {

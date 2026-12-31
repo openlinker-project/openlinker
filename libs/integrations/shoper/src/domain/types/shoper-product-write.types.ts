@@ -18,7 +18,7 @@ export interface ShoperProductTranslationWrite {
   seo_description?: string;
   seo_url?: string;
   /** `1` published, `0` draft. */
-  active: 0 | 1;
+  active?: 0 | 1;
 }
 
 export interface ShoperProductStockWrite {

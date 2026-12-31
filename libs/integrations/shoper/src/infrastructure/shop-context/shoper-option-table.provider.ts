@@ -46,6 +46,15 @@ export class ShoperOptionTableProvider {
     return entry;
   }
 
+  /**
+   * Drops the memo of one option, so the next `get` reads it again. The variant
+   * publisher calls it after it created a value, because a memoised answer would
+   * hide the value it just made.
+   */
+  forget(optionId: string): void {
+    this.pending.delete(optionId);
+  }
+
   private async load(optionId: string): Promise<ShoperOptionEntry | null> {
     let option: ShoperOption;
     try {
