@@ -52,6 +52,7 @@ import {
   JOB_ENQUEUE_TOKEN,
   SYNC_CURSORS_SERVICE_TOKEN,
   SYNC_LOCK_TOKEN,
+  masterFirstImportCursorKey,
 
   ISyncCursorsService,
   SyncLockPort} from '@openlinker/core/sync';
@@ -165,6 +166,9 @@ export class MasterProductSyncAllHandler implements SyncJobHandler {
         // resuming a completed one.
         result.nextCursor === null ? '' : formatSweepCursor(result.nextCursor)
       );
+      if (result.completed) {
+        await this.recordFirstImport(job.connectionId);
+      }
 
       if (result.failed > 0) {
         this.logger.error(
@@ -199,6 +203,14 @@ export class MasterProductSyncAllHandler implements SyncJobHandler {
           `Failed to release ${lockKey}: ${releaseError instanceof Error ? releaseError.message : String(releaseError)}`
         );
       }
+    }
+  }
+
+  /** Offers are linked automatically only after the first full import (#4749). */
+  private async recordFirstImport(connectionId: string): Promise<void> {
+    const key = masterFirstImportCursorKey(connectionId);
+    if ((await this.cursors.getCursor(connectionId, key)) === null) {
+      await this.cursors.advanceCursor(connectionId, key, new Date().toISOString());
     }
   }
 

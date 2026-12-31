@@ -72,6 +72,8 @@ export interface BundleVariantPickerProps {
    * exact match at once and reports what was not found. Off for a picker that takes one product.
    */
   multiPaste?: boolean;
+  /** Says how many sets the stock is enough for. Off where the product is not a component. */
+  showSets?: boolean;
   testIdPrefix: string;
   /** Lets the owner move focus here (the empty-list "search" button). */
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -103,6 +105,7 @@ export function BundleVariantPicker({
   disallowBundles = false,
   onPick,
   multiPaste = false,
+  showSets = true,
   testIdPrefix,
   inputRef,
 }: BundleVariantPickerProps): ReactElement {
@@ -550,7 +553,7 @@ export function BundleVariantPicker({
                                   : interpolate(copy.stock, { n: atp })}
                             </span>
                           )}
-                          {atp !== undefined && atp !== null ? (
+                          {showSets && atp !== undefined && atp !== null ? (
                             <span className="bpick__sets">{interpolate(copy.asOne, { n: atp })}</span>
                           ) : null}
                           {price !== null ? (

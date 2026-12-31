@@ -7,6 +7,9 @@ const listingsListCrumb: RouteCrumbHandle = {
 const priceChangesCrumb: RouteCrumbHandle = {
   crumb: { group: 'catalog', page: 'priceChanges' },
 };
+const unlinkedOffersCrumb: RouteCrumbHandle = {
+  crumb: { group: 'catalog', page: 'unlinkedOffers' },
+};
 const listingDetailCrumb: RouteCrumbHandle = {
   crumb: { group: 'catalog', page: 'listing' },
 };
@@ -65,6 +68,14 @@ export const listingsRoute: RouteObject = {
       lazy: async () => {
         const { PriceChangesPage } = await import('../../pages/listings/price-changes-page');
         return { Component: PriceChangesPage };
+      },
+    },
+    {
+      path: 'unlinked',
+      handle: unlinkedOffersCrumb,
+      lazy: async () => {
+        const { UnlinkedOffersPage } = await import('../../pages/listings/unlinked-offers-page');
+        return { Component: UnlinkedOffersPage };
       },
     },
     {

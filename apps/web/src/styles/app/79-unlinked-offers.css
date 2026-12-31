@@ -1,0 +1,13 @@
+/* Offers without a product (#4749): the two-line cells of the list. */
+
+.unlinked-offer__name,
+.unlinked-offer__reason {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The mobile card would show the reason larger than the offer's title. */
+.unlinked-offer__reason {
+  font-size: 0.8125rem;
+}

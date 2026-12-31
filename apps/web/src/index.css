@@ -94,3 +94,4 @@
 @import './styles/app/77-buyer-blocklist.css' layer(app);
 @import './styles/app/77-sidebar-rail.css' layer(app);
 @import './styles/app/78-adapters.css' layer(app);
+@import './styles/app/79-unlinked-offers.css' layer(app);

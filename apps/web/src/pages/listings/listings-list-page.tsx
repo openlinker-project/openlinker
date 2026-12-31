@@ -54,6 +54,7 @@ import {
 } from '../../features/listings/lib/listing-row-state';
 import { readListingProblems } from '../../features/listings/lib/listing-problems';
 import { ListingAttentionSummary } from '../../features/listings/components/listing-attention-summary';
+import { useUnlinkedOffersCountQuery } from '../../features/listings/hooks/use-unlinked-offers-queries';
 import { EditOfferDrawer } from '../../features/listings/components/edit-offer-drawer';
 import { useRefreshListingStatusMutation } from '../../features/listings/hooks/use-refresh-listing-status-mutation';
 import { useListingChannelCounts } from '../../features/listings/hooks/use-listing-channel-counts';
@@ -398,6 +399,7 @@ export function ListingsListPage(): ReactElement {
   const priceChangesWaiting = priceChangesCountQuery.isError
     ? null
     : (priceChangesCountQuery.data?.total ?? null);
+  const unlinkedOffersCount = useUnlinkedOffersCountQuery();
 
   const pagination = { limit: PAGE_SIZE, offset };
 
@@ -869,6 +871,10 @@ export function ListingsListPage(): ReactElement {
           priceChanges={priceChangesWaiting}
           onReviewPriceChanges={() => {
             void navigate('/listings/price-changes');
+          }}
+          unlinkedOffers={unlinkedOffersCount.isError ? null : (unlinkedOffersCount.data?.total ?? null)}
+          onShowUnlinkedOffers={() => {
+            void navigate('/listings/unlinked');
           }}
           attention={totalStage.attentionCounts}
           shopBlocked={shopBlocked}

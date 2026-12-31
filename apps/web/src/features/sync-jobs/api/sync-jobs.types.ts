@@ -93,6 +93,7 @@ export const JOB_TYPE_VALUES = [
   'returns.orphan.reconcile', // Internal job — re-attributes orphan returns; no marketplace call (#2332).
   'automation.trigger.deadlineSweep', // Internal job — the time-based automation trigger (#2360).
   'marketplace.offers.sync',
+  'marketplace.offers.relink', // Internal job - tries the stored offers without a product again (#4749).
   'marketplace.offerQuantity.update',
   'marketplace.offerQuantity.reconcile', // Internal job — confirms outstanding asynchronous quantity writes (#2621).
   'marketplace.offer.updateFields', // Internal job — not user-triggerable; listed here for status display only.

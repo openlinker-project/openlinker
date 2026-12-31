@@ -401,4 +401,43 @@ describe('MasterProductSyncAllHandler', () => {
       expect(jobEnqueue.enqueueJob).toHaveBeenCalledTimes(20);
     });
   });
+
+  describe('first full import (#4749)', () => {
+    const MARK = 'master.product.firstImportedAt:connection:conn-1';
+    const markWrites = (): unknown[][] =>
+      cursors.advanceCursor.mock.calls.filter(([, key]) => key === MARK);
+
+    beforeEach(() => {
+      jobEnqueue.enqueueJob.mockResolvedValue({ jobId: 'j', isExisting: false });
+    });
+
+    it('should record when the catalogue was read to the end for the first time', async () => {
+      productMaster.listExternalIds.mockResolvedValue(['1']);
+
+      await handler.execute(createJob('conn-1', 100));
+
+      expect(markWrites()).toEqual([['conn-1', MARK, expect.stringMatching(/^\d{4}-.*Z$/)]]);
+    });
+
+    it('should not record it while pages are left', async () => {
+      productMaster.listExternalIds.mockResolvedValue(
+        Array.from({ length: 100 }, (_, index) => String(index))
+      );
+
+      await handler.execute(createJob('conn-1', 100));
+
+      expect(markWrites()).toEqual([]);
+    });
+
+    it('should leave the first mark alone in later cycles', async () => {
+      productMaster.listExternalIds.mockResolvedValue(['1']);
+      cursors.getCursor.mockImplementation((_connectionId, key) =>
+        Promise.resolve(key === MARK ? '2026-01-01T00:00:00.000Z' : null)
+      );
+
+      await handler.execute(createJob('conn-1', 100));
+
+      expect(markWrites()).toEqual([]);
+    });
+  });
 });

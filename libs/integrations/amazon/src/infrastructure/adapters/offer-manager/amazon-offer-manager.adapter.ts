@@ -342,6 +342,7 @@ export class AmazonOfferManagerAdapter
           sku: item.sku,
           ean: listingEan(item, this.primaryMarketplace()),
           externalRef: summary?.asin ?? null,
+          name: summary?.itemName ?? null,
           raw: {
             asin: summary?.asin ?? null,
             productType: summary?.productType ?? null,

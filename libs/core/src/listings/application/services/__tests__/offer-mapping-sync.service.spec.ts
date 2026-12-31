@@ -11,6 +11,10 @@ import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapp
 import { IdentifierMappingConflictException } from '@openlinker/core/identifier-mapping';
 import type { IProductsService } from '@openlinker/core/products';
 import type { ProductVariant } from '@openlinker/core/products';
+import type { ISyncCursorsService, ISyncJobsService } from '@openlinker/core/sync';
+import { UnlinkedOffer } from '../../../domain/entities/unlinked-offer.entity';
+import type { UnlinkedOfferRepositoryPort } from '../../../domain/ports/unlinked-offer-repository.port';
+import type { UnlinkedOfferProps } from '../../../domain/types/unlinked-offer.types';
 
 function makeVariant(overrides: Partial<ProductVariant> = {}): ProductVariant {
   return {
@@ -33,6 +37,9 @@ describe('OfferMappingSyncService', () => {
   // mock surface tight per #718 review.
   let productsService: jest.Mocked<Pick<IProductsService, 'getVariantsBySkus' | 'getVariantsByBarcodes'>>;
   let marketplace: jest.Mocked<OfferManagerPort & OfferLister & OfferEventReader>;
+  let unlinkedOffers: jest.Mocked<UnlinkedOfferRepositoryPort>;
+  let cursors: { getCursor: jest.Mock };
+  let syncJobs: { findJobs: jest.Mock };
 
   beforeEach(() => {
     marketplace = {
@@ -81,11 +88,27 @@ describe('OfferMappingSyncService', () => {
       getVariantsByBarcodes: jest.fn(),
     };
 
+    cursors = { getCursor: jest.fn().mockResolvedValue('2026-01-01T00:00:00.000Z') };
+    syncJobs = { findJobs: jest.fn().mockResolvedValue({ items: [], total: 0 }) };
+    unlinkedOffers = {
+      record: jest.fn(),
+      remove: jest.fn(),
+      removeNotSeenSince: jest.fn().mockResolvedValue(0),
+      updateReason: jest.fn(),
+      findPage: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn(),
+      findMany: jest.fn(),
+      countMany: jest.fn(),
+    };
+
     service = new OfferMappingSyncService(
       integrationsService,
       identifierMapping,
       productsService as unknown as IProductsService,
-      new OfferLinkingService()
+      new OfferLinkingService(),
+      unlinkedOffers,
+      cursors as unknown as ISyncCursorsService,
+      syncJobs as unknown as ISyncJobsService
     );
   });
 
@@ -202,5 +225,237 @@ describe('OfferMappingSyncService', () => {
       ['5901234123457'],
       'ean'
     );
+  });
+
+  describe('offers without a product (#4749)', () => {
+    const storedOffer = (overrides: Partial<UnlinkedOfferProps> = {}): UnlinkedOffer =>
+      new UnlinkedOffer({
+        id: 'row-1',
+        connectionId: 'connection-1',
+        externalOfferId: 'offer-1',
+        name: 'T-shirt',
+        externalRef: 'SKU-1',
+        sku: null,
+        ean: null,
+        gtin: null,
+        publicationStatus: 'active',
+        reason: 'no_match',
+        firstSeenAt: new Date('2026-12-01T10:00:00Z'),
+        lastSeenAt: new Date('2026-12-01T10:00:00Z'),
+        ...overrides,
+      });
+
+    beforeEach(() => {
+      productsService.getVariantsBySkus.mockResolvedValue([]);
+      productsService.getVariantsByBarcodes.mockResolvedValue([]);
+    });
+
+    it('should store what it could not link and drop what it linked', async () => {
+      marketplace.listOffers.mockResolvedValue({
+        items: [
+          { offerId: 'offer-1', externalRef: 'SKU-1', sku: null, ean: null, gtin: null },
+          {
+            offerId: 'offer-2',
+            externalRef: 'SKU-2',
+            sku: null,
+            ean: null,
+            gtin: null,
+            name: 'Mug',
+            publicationStatus: 'active',
+          },
+        ],
+        nextCursor: null,
+      });
+      productsService.getVariantsBySkus.mockResolvedValue([
+        makeVariant({ id: 'variant-1', sku: 'SKU-1' }),
+      ]);
+
+      const result = await service.sync('connection-1', { limit: 50 });
+
+      expect(result).toEqual({ scanned: 2, linked: 1, skipped: 1, nextCursor: null });
+      expect(unlinkedOffers.record).toHaveBeenCalledWith(
+        'connection-1',
+        [
+          {
+            externalOfferId: 'offer-2',
+            name: 'Mug',
+            externalRef: 'SKU-2',
+            sku: null,
+            ean: null,
+            gtin: null,
+            publicationStatus: 'active',
+            reason: 'no_match',
+          },
+        ],
+        expect.any(Date)
+      );
+      expect(unlinkedOffers.remove).toHaveBeenCalledWith('connection-1', ['offer-1']);
+    });
+
+    it('should not call an offer that belongs to another product an offer without one', async () => {
+      marketplace.listOffers.mockResolvedValue({
+        items: [{ offerId: 'offer-1', externalRef: 'SKU-1' }],
+        nextCursor: null,
+      });
+      productsService.getVariantsBySkus.mockResolvedValue([makeVariant({ sku: 'SKU-1' })]);
+      identifierMapping.getOrCreateExactMapping.mockRejectedValue(
+        new IdentifierMappingConflictException('Offer', 'offer-1', 'connection-1', 'a', 'b')
+      );
+
+      const result = await service.sync('connection-1', { limit: 50 });
+
+      expect(result).toMatchObject({ linked: 0, skipped: 1 });
+      expect(unlinkedOffers.record).toHaveBeenCalledWith('connection-1', [], expect.any(Date));
+      expect(unlinkedOffers.remove).toHaveBeenCalledWith('connection-1', ['offer-1']);
+    });
+
+    it('should drop offers the channel no longer has only on the last page of a full scan', async () => {
+      const scanStartedAt = new Date('2026-12-30T12:00:00Z');
+      marketplace.listOffers.mockResolvedValue({ items: [], nextCursor: '100' });
+      await service.sync('connection-1', { limit: 50, scanStartedAt });
+      expect(unlinkedOffers.removeNotSeenSince).not.toHaveBeenCalled();
+
+      marketplace.listOffers.mockResolvedValue({ items: [], nextCursor: null });
+      await service.sync('connection-1', { limit: 50 });
+      expect(unlinkedOffers.removeNotSeenSince).not.toHaveBeenCalled();
+
+      await service.sync('connection-1', { limit: 50, scanStartedAt });
+      expect(unlinkedOffers.removeNotSeenSince).toHaveBeenCalledWith(
+        'connection-1',
+        new Date('2026-12-30T11:00:00Z')
+      );
+    });
+
+    it('should link a stored offer after its product was imported, without the marketplace', async () => {
+      unlinkedOffers.findPage.mockResolvedValue([storedOffer()]);
+      productsService.getVariantsBySkus.mockResolvedValue([
+        makeVariant({ id: 'variant-1', sku: 'SKU-1' }),
+      ]);
+
+      const result = await service.relink('connection-1');
+
+      expect(result).toEqual({ checked: 1, linkedOfferIds: ['offer-1'] });
+      expect(identifierMapping.getOrCreateExactMapping).toHaveBeenCalledWith(
+        'Offer',
+        'offer-1',
+        'variant-1',
+        'connection-1',
+        { metadata: { linkMethod: 'externalRef', source: 'marketplace.offers.relink' } }
+      );
+      expect(unlinkedOffers.remove).toHaveBeenCalledWith('connection-1', ['offer-1']);
+      expect(integrationsService.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should not link a stored offer that two products match, and say so', async () => {
+      unlinkedOffers.findPage.mockResolvedValue([storedOffer()]);
+      productsService.getVariantsBySkus.mockResolvedValue([
+        makeVariant({ id: 'variant-1', sku: 'SKU-1' }),
+        makeVariant({ id: 'variant-2', sku: 'SKU-1' }),
+      ]);
+
+      await expect(service.relink('connection-1')).resolves.toEqual({
+        checked: 1,
+        linkedOfferIds: [],
+      });
+
+      expect(identifierMapping.getOrCreateExactMapping).not.toHaveBeenCalled();
+      expect(unlinkedOffers.updateReason).toHaveBeenCalledWith(['row-1'], 'ambiguous_sku');
+    });
+
+    it('should ask for nothing else when every offer has a product', async () => {
+      await expect(service.relink('connection-1')).resolves.toEqual({
+        checked: 0,
+        linkedOfferIds: [],
+      });
+
+      expect(integrationsService.getAdapter).not.toHaveBeenCalled();
+      expect(productsService.getVariantsBySkus).not.toHaveBeenCalled();
+    });
+
+    describe('while a product catalogue is imported for the first time', () => {
+      beforeEach(() => {
+        integrationsService.listCapabilityAdapters.mockResolvedValue([
+          { connection: { id: 'master-1' } },
+          { connection: { id: 'master-2' } },
+        ] as unknown as Awaited<ReturnType<IIntegrationsService['listCapabilityAdapters']>>);
+        productsService.getVariantsBySkus.mockResolvedValue([
+          makeVariant({ id: 'variant-1', sku: 'SKU-1' }),
+        ]);
+        unlinkedOffers.findPage.mockResolvedValue([storedOffer()]);
+        marketplace.listOffers.mockResolvedValue({
+          items: [{ offerId: 'offer-1', externalRef: 'SKU-1', sku: null, ean: null, gtin: null }],
+          nextCursor: null,
+        });
+      });
+
+      it('should link nothing, because a second product with this SKU may still arrive', async () => {
+        cursors.getCursor.mockImplementation((connectionId: string) =>
+          Promise.resolve(connectionId === 'master-1' ? '2026-01-01T00:00:00.000Z' : null)
+        );
+
+        await service.sync('connection-1', { limit: 50 });
+        await expect(service.relink('connection-1')).resolves.toEqual({
+          checked: 1,
+          linkedOfferIds: [],
+        });
+
+        expect(identifierMapping.getOrCreateExactMapping).not.toHaveBeenCalled();
+        expect(unlinkedOffers.record).toHaveBeenCalledWith(
+          'connection-1',
+          [expect.objectContaining({ externalOfferId: 'offer-1', reason: 'import_running' })],
+          expect.any(Date)
+        );
+        expect(unlinkedOffers.updateReason).toHaveBeenCalledWith(['row-1'], 'import_running');
+      });
+
+      it('should not hide during an import that the channel did not give the details', async () => {
+        cursors.getCursor.mockResolvedValue(null);
+        marketplace.listOffers.mockResolvedValue({
+          items: [{ offerId: 'offer-1', externalRef: 'SKU-1' }],
+          nextCursor: null,
+        });
+
+        await service.sync('connection-1', { limit: 50 });
+
+        expect(unlinkedOffers.record).toHaveBeenCalledWith(
+          'connection-1',
+          [expect.objectContaining({ externalOfferId: 'offer-1', reason: 'details_not_read' })],
+          expect.any(Date)
+        );
+      });
+
+      it('should wait for the last product batches, but not for ever', async () => {
+        const now = Date.now();
+        syncJobs.findJobs.mockImplementation(({ status }: { status: string }) =>
+          Promise.resolve({ items: status === 'running' ? [{}] : [], total: 0 })
+        );
+
+        cursors.getCursor.mockResolvedValue(new Date(now - 60_000).toISOString());
+        await expect(service.relink('connection-1')).resolves.toMatchObject({ linkedOfferIds: [] });
+
+        cursors.getCursor.mockResolvedValue(new Date(now - 16 * 60_000).toISOString());
+        await expect(service.relink('connection-1')).resolves.toMatchObject({
+          linkedOfferIds: ['offer-1'],
+        });
+      });
+
+      it('should link at once when the import has just finished and no batch is open', async () => {
+        cursors.getCursor.mockResolvedValue(new Date().toISOString());
+
+        await expect(service.relink('connection-1')).resolves.toMatchObject({
+          linkedOfferIds: ['offer-1'],
+        });
+      });
+    });
+
+    it('should keep the reason of an offer whose details were never read', async () => {
+      unlinkedOffers.findPage.mockResolvedValue([
+        storedOffer({ externalRef: null, reason: 'details_not_read' }),
+      ]);
+
+      await service.relink('connection-1');
+
+      expect(unlinkedOffers.updateReason).not.toHaveBeenCalled();
+    });
   });
 });

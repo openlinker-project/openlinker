@@ -144,6 +144,8 @@ const harness = createIntegrationTestHarness({
     // status. No ORM/migration FK to connections, so nothing cascades; truncate
     // explicitly so the Erli offers-status reconciliation case (#991) starts clean.
     'offer_status_snapshots',
+    // #4749: no foreign key, so nothing cascades into it.
+    'unlinked_offers',
     // offer_commercial_snapshots (#2024) — connection-scoped channel-side price
     // + quantity, written by the same status-sync pass. No ORM/migration FK to
     // connections, so nothing cascades; truncate explicitly. No spec writes to

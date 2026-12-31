@@ -58,6 +58,12 @@ import type {
   UpdateOfferFieldsResult,
 } from './listings.types';
 import type {
+  LinkOfferInput,
+  LinkOfferResponse,
+  PaginatedUnlinkedOffers,
+  UnlinkedOffersFilters,
+} from './unlinked-offers.types';
+import type {
   BulkBatchSummary,
   BulkOfferCreateRequest,
   BulkOfferCreateResponse,
@@ -132,6 +138,15 @@ export interface ListingsApi {
   releaseSaleHolds: (productId: string, holdIds: string[]) => Promise<ReleaseSaleHoldsResponse>;
   /** #3962 - products deleted at the source that a channel still sells. */
   getSaleHoldAttentionCount: () => Promise<SaleHoldAttentionCountResponse>;
+  /** #4749 - marketplace offers without a product in OpenLinker. */
+  listUnlinkedOffers: (
+    filters: UnlinkedOffersFilters,
+    pagination: { limit: number; offset: number },
+    options?: { signal?: AbortSignal },
+  ) => Promise<PaginatedUnlinkedOffers>;
+  countUnlinkedOffers: (options?: { signal?: AbortSignal }) => Promise<{ total: number }>;
+  /** #4749 - saves the link in OpenLinker only; nothing is written to the marketplace. */
+  linkOffer: (input: LinkOfferInput) => Promise<LinkOfferResponse>;
   /**
    * Force-refresh one offer's live publication status now (#1760); upserts the
    * snapshot and returns the observed status.
@@ -589,6 +604,34 @@ export function createListingsApi(
     },
     getSaleHoldAttentionCount(): Promise<SaleHoldAttentionCountResponse> {
       return request<SaleHoldAttentionCountResponse>('/listings/sale-holds/attention-count');
+    },
+    listUnlinkedOffers(filters, pagination, options): Promise<PaginatedUnlinkedOffers> {
+      const params = new URLSearchParams({
+        limit: String(pagination.limit),
+        offset: String(pagination.offset),
+      });
+      if (filters.connectionId) params.set('connectionId', filters.connectionId);
+      if (filters.reason) params.set('reason', filters.reason);
+      if (filters.search) params.set('search', filters.search);
+      if (filters.includeEnded) params.set('includeEnded', 'true');
+      return request<PaginatedUnlinkedOffers>(`/listings/unlinked-offers?${params.toString()}`, {
+        signal: options?.signal,
+      });
+    },
+    countUnlinkedOffers(options): Promise<{ total: number }> {
+      return request<{ total: number }>('/listings/unlinked-offers/count', {
+        signal: options?.signal,
+      });
+    },
+    linkOffer({ connectionId, externalOfferId, variantId }): Promise<LinkOfferResponse> {
+      return request<LinkOfferResponse>(
+        `/listings/connections/${encodeURIComponent(connectionId)}/unlinked-offers/${encodeURIComponent(externalOfferId)}/link`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ variantId }),
+        },
+      );
     },
     getProductOfferStatus(
       productId,

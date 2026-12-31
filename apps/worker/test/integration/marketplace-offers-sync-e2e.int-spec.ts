@@ -12,12 +12,13 @@ import { INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
 import { OfferManagerPort, OfferLister } from '@openlinker/core/listings';
 import { IIntegrationsService } from '@openlinker/core/integrations';
 import { JOB_ENQUEUE_TOKEN, SyncJobRepositoryPort } from '@openlinker/core/sync';
-import { JobEnqueuePort } from '@openlinker/core/sync';
+import { JobEnqueuePort, SyncJobRequest } from '@openlinker/core/sync';
 import { SYNC_JOB_REPOSITORY_TOKEN } from '@openlinker/core/sync';
 import { ProductOrmEntity, ProductVariantOrmEntity } from '@openlinker/core/products/orm-entities';
 import { IdentifierMappingOrmEntity } from '@openlinker/core/identifier-mapping/orm-entities';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
+import { MarketplaceOffersSyncHandler } from '../../src/sync/handlers/marketplace-offers-sync.handler';
 
 describe('Marketplace Offers Sync End-to-End Integration', () => {
   let harness: WorkerIntegrationTestHarness;
@@ -101,7 +102,6 @@ describe('Marketplace Offers Sync End-to-End Integration', () => {
     });
 
     const enqueueSpy = jest.spyOn(jobEnqueue, 'enqueueJob');
-    const { MarketplaceOffersSyncHandler } = require('../../src/sync/handlers/marketplace-offers-sync.handler');
     const handler = harness.get(MarketplaceOffersSyncHandler);
 
     await handler.execute(offersSyncJob);
@@ -125,5 +125,63 @@ describe('Marketplace Offers Sync End-to-End Integration', () => {
         }),
       }),
     );
+  });
+
+  it('should read every page again when a full scan of the same offers is repeated', async () => {
+    const connection = await createTestConnection(dataSource, {
+      platformType: 'allegro',
+      status: 'active',
+      adapterKey: 'allegro.publicapi.v1',
+    });
+
+    // Offset paging, as Allegro does it: every scan of the same offers walks the same cursors.
+    const pages = ['offer-1', 'offer-2', 'offer-3'];
+    const readCursors: Array<string | null> = [];
+    const adapter: OfferManagerPort & OfferLister = {
+      updateOfferQuantity: jest.fn(),
+      listOffers: jest.fn().mockImplementation(({ cursor }: { cursor?: string | null }) => {
+        readCursors.push(cursor ?? null);
+        const offset = Number(cursor ?? 0);
+        return Promise.resolve({
+          items: [{ offerId: pages[offset], externalRef: null }],
+          nextCursor: offset + 1 < pages.length ? String(offset + 1) : null,
+        });
+      }),
+    };
+    jest
+      .spyOn(integrationsService, 'getCapabilityAdapter')
+      .mockResolvedValue(adapter as unknown as OfferManagerPort);
+
+    const handler = harness.get(MarketplaceOffersSyncHandler);
+    const enqueueSpy = jest.spyOn(jobEnqueue, 'enqueueJob');
+
+    // Follows a scan the way the intake and the runner do: a request that the
+    // queue or the job table already knows is not run again.
+    const runFullScan = async (): Promise<void> => {
+      let request: SyncJobRequest | null = {
+        jobType: 'marketplace.offers.sync',
+        connectionId: connection.id,
+        payload: { schemaVersion: 1, limit: 1, cursor: null, feedType: 'offers' },
+        idempotencyKey: `manual:${randomUUID()}`,
+      };
+      while (request) {
+        const job = await jobRepository.createIfNotExistsByIdempotencyKey({
+          ...request,
+          maxAttempts: 10,
+        });
+        enqueueSpy.mockClear();
+        await handler.execute(job);
+        const followUp = enqueueSpy.mock.results[0];
+        const accepted = followUp ? !(await followUp.value).isExisting : false;
+        request = accepted ? enqueueSpy.mock.calls[0][0] : null;
+      }
+    };
+
+    await runFullScan();
+    expect(readCursors).toEqual([null, '1', '2']);
+
+    readCursors.length = 0;
+    await runFullScan();
+    expect(readCursors).toEqual([null, '1', '2']);
   });
 });

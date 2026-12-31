@@ -57,6 +57,7 @@ import { PriceChangeApplyHandler } from './handlers/price-change-apply.handler';
 import { MarketplaceOfferCreateHandler } from './handlers/marketplace-offer-create.handler';
 import { MarketplaceOfferPollCreationStatusHandler } from './handlers/marketplace-offer-poll-creation-status.handler';
 import { MarketplaceOffersSyncHandler } from './handlers/marketplace-offers-sync.handler';
+import { MarketplaceOffersRelinkHandler } from './handlers/marketplace-offers-relink.handler';
 import { MarketplaceOfferStatusSyncHandler } from './handlers/marketplace-offer-status-sync.handler';
 import { MarketplaceReturnsPollHandler } from './handlers/marketplace-returns-poll.handler';
 import { MarketplaceBuyerMessagesPollHandler } from './handlers/marketplace-buyer-messages-poll.handler';
@@ -185,6 +186,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     MarketplaceOfferCreateHandler,
     MarketplaceOfferPollCreationStatusHandler,
     MarketplaceOffersSyncHandler,
+    MarketplaceOffersRelinkHandler,
     MarketplaceOfferStatusSyncHandler,
     MarketplaceReturnsPollHandler,
     MarketplaceBuyerMessagesPollHandler,

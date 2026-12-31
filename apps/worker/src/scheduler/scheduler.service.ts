@@ -370,6 +370,19 @@ export const CORE_CAPABILITY_TASKS: readonly CoreCapabilityTaskDescriptor[] = [
     extraPayload: { limit: FISCAL_RECONCILE_DEFAULT_LIMIT },
   },
   {
+    // #4749: an offer read before its product was imported gets its product soon
+    // after the import. Local reads only, and nothing at all while every offer
+    // has a product, so it is on by default.
+    taskId: 'offers-relink',
+    jobType: 'marketplace.offers.relink',
+    capability: 'OfferManager',
+    enabledEnvVar: 'OL_OFFERS_RELINK_ENABLED',
+    cronEnvVar: 'OL_OFFERS_RELINK_CRON',
+    defaultCron: '*/10 * * * *',
+    idempotencyKey: (connectionId, timestamp) =>
+      `marketplace:${connectionId}:offers:relink:${timestamp}`,
+  },
+  {
     taskId: 'stale-offer-pause-sweep',
     jobType: 'marketplace.offer.pauseStaleSweep',
     capability: 'OfferManager',

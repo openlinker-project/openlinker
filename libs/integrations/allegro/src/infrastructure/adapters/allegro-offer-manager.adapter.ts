@@ -43,6 +43,7 @@ import type {
   ResponsibleProducerReader,
   ResponsibleProducerEntry,
   OfferFeedInput,
+  OfferFeedItem,
   OfferFeedOutput,
   UpdateOfferQuantityCommand,
   UpdateOfferFieldsCommand,
@@ -1050,6 +1051,8 @@ export class AllegroOfferManagerAdapter
           sku: identifiers.sku,
           ean: identifiers.ean,
           gtin: identifiers.gtin,
+          name: identifiers.name,
+          publicationStatus: identifiers.publicationStatus,
         });
       } catch (error) {
         this.logger.warn(
@@ -1097,7 +1100,7 @@ export class AllegroOfferManagerAdapter
   private async fetchOfferIdentifiers(
     offerId: string,
     categoryId?: string
-  ): Promise<{ sku: string | null; ean: string | null; gtin: string | null }> {
+  ): Promise<Pick<OfferFeedItem, 'sku' | 'ean' | 'gtin' | 'name' | 'publicationStatus'>> {
     const offer = await this.fetchProductOfferById(offerId);
     const resolvedCategoryId = categoryId ?? offer.category?.id ?? null;
 
@@ -1124,6 +1127,10 @@ export class AllegroOfferManagerAdapter
       sku: null,
       ean: this.pickSingleValue(eanValues),
       gtin: this.pickSingleValue(gtinValues),
+      name: offer.name ?? null,
+      publicationStatus: offer.publication?.status
+        ? this.mapAllegroPublicationStatus(offer.publication.status)
+        : null,
     };
   }
 
