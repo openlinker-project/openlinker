@@ -5,7 +5,12 @@
  *
  * @module libs/integrations/inpost-vonhalsky/src/infrastructure/adapters/__tests__
  */
-import { isOrderEmailReachesBuyer, OrderSyncStartUnavailableError } from '@openlinker/core/orders';
+import {
+  isOrderBillingDocumentLinker,
+  isOrderBillingDocumentUploader,
+  isOrderEmailReachesBuyer,
+  OrderSyncStartUnavailableError,
+} from '@openlinker/core/orders';
 import { Logger } from '@openlinker/shared/logging';
 
 import {
@@ -219,6 +224,12 @@ describe('VonHalskyOrderSourceAdapter', () => {
   it('should declare that mail to the order address reaches the buyer', async () => {
     const { adapter } = await setup();
     expect(isOrderEmailReachesBuyer(adapter)).toBe(true);
+  });
+
+  it('should take no document upload, so an issued invoice goes to the buyer by email (#4768)', async () => {
+    const { adapter } = await setup();
+    expect(isOrderBillingDocumentUploader(adapter)).toBe(false);
+    expect(isOrderBillingDocumentLinker(adapter)).toBe(false);
   });
 
   describe('start of sync', () => {

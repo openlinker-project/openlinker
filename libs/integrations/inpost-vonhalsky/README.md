@@ -161,6 +161,10 @@ turns it off.
   by it, so OpenLinker passes it on unchanged. Mail to this address reaches the buyer, and the
   buyer's answer comes back to the sender. The adapter declares this (`OrderEmailReachesBuyer`), so the order
   page offers an email form. OpenLinker sees each order as a new customer.
+- **Sales documents**: InPost removed document upload from its API, so the adapter has no
+  `OrderBillingDocumentUploader`. Because it declares `OrderEmailReachesBuyer`, an issued invoice goes to the
+  buyer by email instead (#4768), at most once per invoice. A connection turns this off with
+  `config.documentEmailToBuyer: false`.
 - **Addresses**: for a locker order, `delivery.address` is the address of the locker. The buyer's document
   uses the invoice address, or the customer address when there is no invoice request.
 - **Tax id**: a foreign `taxIdPrefix` is put in front of the number. `PL` is left out, because KSeF reads a

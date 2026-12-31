@@ -136,6 +136,24 @@ address of your mailbox, so use a company mailbox and not a private one.
 If the card says that the order has no email address, OpenLinker does not store personal data
 (`OL_STORE_PII=false`), or the data of this buyer was removed.
 
+### Invoices go to the buyer by email
+
+InPost Buy cannot take an invoice on its order. OpenLinker therefore emails each issued invoice to the order's
+email address: the PDF attached, or a link when the invoicing provider gives no file. You need only the default
+mailbox from step 1 above.
+
+- The sales document card on the order says *Sent to the buyer by email*. *Activity* shows each email.
+- OpenLinker emails each invoice at most once. If the email failed, OpenLinker does not send it again by itself,
+  because it may have arrived. Check *Activity*, then use *Send by email* on the card if necessary.
+- If OpenLinker could not email the invoice (for example, no mailbox is set), the card says *Not emailed to the
+  buyer*. Fix the cause, then select *Try again*.
+- To stop this, open the connection and set *Email the document to the buyer* to *Off* in the *Documents by email*
+  section.
+- You do not need a buyer-email automation on a document being issued. If you have one, the buyer gets both
+  emails.
+- Receipts are not sent this way.
+- Not checked on InPost Stage yet: that InPost forwards an email with a PDF attachment.
+
 ## 8. Close an order that you cannot send
 
 InPost does not allow anyone to cancel a paid order. Refund it instead.

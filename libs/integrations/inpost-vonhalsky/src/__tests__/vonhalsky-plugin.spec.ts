@@ -24,6 +24,7 @@ describe('createVonHalskyPlugin', () => {
       supportedCapabilities: ['OfferManager', 'OrderSource', 'OrderCancelPreflight'],
       orderSyncStartModes: ['now', 'from', 'all'],
       orderWindowImport: true,
+      refundObservationDefault: 'on',
       isDefault: true,
     });
     expect(manifest.defaultRateLimit).toBeUndefined();
