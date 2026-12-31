@@ -16,7 +16,10 @@ const observation = (id: string, amount = '317.22'): SourceRefundObservation => 
 
 describe('OrderRefundObservationService', () => {
   let listRefunds: jest.Mock;
-  let integrations: jest.Mocked<Pick<IIntegrationsService, 'getCapabilityAdapter'>>;
+  let integrations: jest.Mocked<Pick<IIntegrationsService, 'getCapabilityAdapter' | 'getAdapter'>>;
+  // The connection and its adapter manifest, as `getAdapter` returns them (#4767).
+  let connectionConfig: Record<string, unknown>;
+  let declared: 'on' | 'off' | undefined;
   let mapping: jest.Mocked<Pick<IIdentifierMappingService, 'getInternalId'>>;
   let orderRecords: jest.Mocked<Pick<IOrderRecordService, 'getOrderRecord'>>;
   let refunds: jest.Mocked<Pick<IOrderRefundService, 'recordRefund'>>;
@@ -33,8 +36,16 @@ describe('OrderRefundObservationService', () => {
   beforeEach(() => {
     process.env.OL_REFUND_OBSERVATION_ENABLED = 'true';
     listRefunds = jest.fn().mockResolvedValue([observation('r1')]);
+    connectionConfig = {};
+    declared = 'off';
     integrations = {
       getCapabilityAdapter: jest.fn().mockResolvedValue({ listRefunds }),
+      getAdapter: jest.fn().mockImplementation(() =>
+        Promise.resolve({
+          connection: { config: connectionConfig },
+          metadata: { refundObservationDefault: declared },
+        })
+      ),
     } as never;
     mapping = { getInternalId: jest.fn().mockResolvedValue('ol_order_1') };
     orderRecords = { getOrderRecord: jest.fn().mockResolvedValue(paidRecord) } as never;
@@ -155,6 +166,57 @@ describe('OrderRefundObservationService', () => {
     expect(result).toEqual({ observed: 0, recorded: 0, alreadyRecorded: 0, rejected: 0 });
     expect(listRefunds).not.toHaveBeenCalled();
     expect(mapping.getInternalId).not.toHaveBeenCalled();
+  });
+
+  describe('per-connection switch (#4767)', () => {
+    beforeEach(() => {
+      delete process.env.OL_REFUND_OBSERVATION_ENABLED;
+    });
+
+    it('should observe without the env flag when the adapter declares the read on by default', async () => {
+      declared = 'on';
+
+      const result = await service.observeSourceRefunds('c1', 'ext-1');
+
+      expect(result.recorded).toBe(1);
+    });
+
+    it('should observe when the connection turns the read on for an adapter whose default is off', async () => {
+      connectionConfig = { refundObservation: true };
+
+      const result = await service.observeSourceRefunds('c1', 'ext-1');
+
+      expect(result.recorded).toBe(1);
+    });
+
+    it('should not observe when the connection turns the read off, even with the env flag and an on default', async () => {
+      process.env.OL_REFUND_OBSERVATION_ENABLED = 'true';
+      declared = 'on';
+      connectionConfig = { refundObservation: false };
+
+      const result = await service.observeSourceRefunds('c1', 'ext-1');
+
+      expect(result.observed).toBe(0);
+      expect(mapping.getInternalId).not.toHaveBeenCalled();
+    });
+
+    it('should keep the env flag working for an adapter that declares nothing', async () => {
+      process.env.OL_REFUND_OBSERVATION_ENABLED = 'true';
+      declared = undefined;
+
+      const result = await service.observeSourceRefunds('c1', 'ext-1');
+
+      expect(result.recorded).toBe(1);
+    });
+
+    it('should read a cleared setting (null) as no choice', async () => {
+      declared = 'on';
+      connectionConfig = { refundObservation: null };
+
+      const result = await service.observeSourceRefunds('c1', 'ext-1');
+
+      expect(result.recorded).toBe(1);
+    });
   });
 
   it('should report a refund read failure as nothing observed instead of throwing', async () => {

@@ -143,6 +143,9 @@ An InPost refund does not cancel the order in OpenLinker by itself.
 A buyer opens a return in the InPost app. It appears on the *Returns* page within 15 minutes, with the reason and
 the comment of the buyer. You can reject it there.
 
+OpenLinker reads the refunds that you make in the InPost panel and records them on the order. This is on by
+default. To turn it off, open the connection and clear *Read refunds from the channel* in the *Refunds* section.
+
 You decide who pays the buyer:
 
 - **You, in the InPost panel** (the default). OpenLinker only records the refund.

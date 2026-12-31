@@ -63,6 +63,8 @@ export {
   CoreCapability,
   CoreCapabilityValues,
   AdapterMetadata,
+  RefundObservationDefault,
+  RefundObservationDefaultValues,
   VariantGroupingModel,
   VariantGroupingModelValues,
   resolveVariantGroupingModel,

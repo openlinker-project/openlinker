@@ -1044,6 +1044,7 @@
       "paymentWriteback": "Payments",
       "platform": "Platform settings",
       "rateLimit": "Request limit",
+      "refunds": "Refunds",
       "salesDocuments": "Sales documents",
       "shipping": "Who ships",
       "shippingNotice": "Shipping notice",
@@ -1877,6 +1878,14 @@
     "unlimited": "Unlimited",
     "withDefault": "Leave rate limiting off to use this connection's adapter default - <strong>{limit}</strong>.",
     "withoutDefault": "Leave rate limiting off and this adapter applies no per-minute or concurrency cap of its own here."
+  },
+  "refundObservationSection": {
+    "cost": "This adds one request to the channel each time a paid order syncs.",
+    "defaultOff": "When you change nothing, this is off.",
+    "defaultOn": "When you change nothing, this is on.",
+    "description": "OpenLinker can read the refunds you make in this channel's own panel and record them on the order.",
+    "heading": "Refunds made in the channel",
+    "toggle": "Read refunds from the channel"
   },
   "restoreConnectionButton": {
     "errorTitle": "Unable to restore connection",

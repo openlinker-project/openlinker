@@ -1078,6 +1078,7 @@
       "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
+      "refunds": "Zwroty pieniędzy",
       "salesDocuments": "Dokumenty sprzedaży",
       "shipping": "Kto wysyła",
       "shippingNotice": "Informacja o wysyłce",
@@ -1925,6 +1926,14 @@
     "unlimited": "Bez limitu",
     "withDefault": "Zostaw limit wyłączony, aby użyć wartości domyślnej adaptera tego połączenia - <strong>{limit}</strong>.",
     "withoutDefault": "Jeśli zostawisz limit wyłączony, ten adapter nie stosuje tu własnego limitu na minutę ani limitu równoczesnych zapytań."
+  },
+  "refundObservationSection": {
+    "cost": "Każda synchronizacja opłaconego zamówienia wysyła wtedy jedno dodatkowe zapytanie do kanału.",
+    "defaultOff": "Jeśli nic nie zmienisz, jest wyłączone.",
+    "defaultOn": "Jeśli nic nie zmienisz, jest włączone.",
+    "description": "OpenLinker może odczytać zwroty pieniędzy zrobione w panelu tego kanału i zapisać je przy zamówieniu.",
+    "heading": "Zwroty pieniędzy zrobione w kanale",
+    "toggle": "Odczytuj zwroty pieniędzy z kanału"
   },
   "restoreConnectionButton": {
     "errorTitle": "Nie udało się przywrócić połączenia",

@@ -59,6 +59,7 @@ import {
   OrderSyncRestartResponseDto,
 } from './dto/order-import.dto';
 import type { OrderSyncStart } from '@openlinker/core/sync';
+import { resolveRefundObservationDefault } from '@openlinker/core/orders';
 import { UpdateConnectionDto } from './dto/update-connection.dto';
 import { UpdateConnectionCredentialsDto } from './dto/update-connection-credentials.dto';
 import { ConnectionFiltersDto } from './dto/connection-filters.dto';
@@ -131,6 +132,7 @@ export class ConnectionController {
     let requiresCredentials = true;
     let archivable = true;
     let publicConfigKeys: readonly string[] = [];
+    let refundObservationDefault: boolean | null = null;
     try {
       const metadata = await this.integrationsService.resolveAdapterMetadata({
         platformType: connection.platformType,
@@ -142,6 +144,7 @@ export class ConnectionController {
       requiresCredentials = resolveRequiresCredentials(metadata);
       archivable = resolveArchivable(metadata);
       publicConfigKeys = metadata.publicConfigKeys ?? [];
+      refundObservationDefault = resolveRefundObservationDefault(metadata.refundObservationDefault);
     } catch (error) {
       // Unknown adapter (e.g., legacy row with unmapped platformType). Leave
       // supportedCapabilities empty (and variantGrouping/defaultRateLimit at
@@ -165,6 +168,7 @@ export class ConnectionController {
       warnings,
       publicConfigKeys
     );
+    dto.refundObservationDefault = refundObservationDefault;
     dto.sharedWithSalesSpaceIds = (shares ?? (await this.salesSpaces.listShares()))
       .filter((share) => share.connectionId === connection.id)
       .map((share) => share.salesSpaceId);

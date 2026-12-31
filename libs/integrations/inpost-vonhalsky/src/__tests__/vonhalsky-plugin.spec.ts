@@ -42,6 +42,7 @@ describe('createVonHalskyPlugin', () => {
       publicConfigKeys: ['refundsThroughInpost'],
       orderSyncStartModes: ['now', 'from', 'all'],
       orderWindowImport: true,
+      refundObservationDefault: 'on',
       isDefault: true,
     });
     expect(manifest.defaultRateLimit).toBeUndefined();
