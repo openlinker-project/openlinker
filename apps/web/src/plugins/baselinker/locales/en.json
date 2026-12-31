@@ -26,7 +26,8 @@
     "languageFormat": "Enter a two-letter language code, for example en",
     "nameRequired": "Connection name is required",
     "priceGroupRequired": "Choose a price group",
-    "tokenRequired": "API token is required"
+    "tokenRequired": "API token is required",
+    "variantAxesUnique": "Each choice needs a different name"
   },
   "setupForm": {
     "back": "Back",
@@ -60,6 +61,15 @@
       "token": {
         "description": "Stored securely on the server - never shown again after save.",
         "label": "API token"
+      },
+      "variantAxes": {
+        "description": "Used when variants have no parameters of their own in Base. Write what the variant name lists, in the same order, with commas between. With \"Colour, Size\" the variant \"T-shirt Fjord, black, M\" gets the colour black and the size M. Leave empty to keep the rest of the name as one choice.",
+        "label": "Choices in the variant name",
+        "placeholder": "Colour, Size"
+      },
+      "variantSeparator": {
+        "description": "The characters between the parts of a variant name, spaces included.",
+        "label": "Separator in the variant name"
       }
     },
     "firstSync": {

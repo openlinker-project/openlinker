@@ -6,8 +6,9 @@
  * parent master product via `ProductMasterPort` (name/description/images/price/
  * categories), **provisions** the destination category on the shop
  * (open-provenance, via `CategoryProvisioner` when the destination supports it),
- * projects the variant's attributes into neutral `OfferParameter[]` via
- * `IAttributeProjectionService`, and validates required fields — throwing
+ * projects the product's features and the variant's attributes into neutral
+ * `OfferParameter[]` via `IAttributeProjectionService`, and validates required
+ * fields, throwing
  * `ProductPublishBuilderValidationException` so `ProductPublishExecutionService`
  * maps it to `business_failure` (ADR-007).
  *
@@ -36,6 +37,7 @@ import {
   ConnectionPort,
   applyPricingRule,
   readPricingRule,
+  readSendUnmappedAttributes,
 } from '@openlinker/core/identifier-mapping';
 import {
   AVAILABILITY_SERVICE_TOKEN,
@@ -51,7 +53,7 @@ import type {
   PublishProductVariantGroup,
   ShopProductManagerPort,
 } from '@openlinker/core/listings';
-import { isCategoryProvisioner } from '@openlinker/core/listings';
+import { isCategoryProvisioner, isShopVariantGroupPublisher } from '@openlinker/core/listings';
 import type { Category, ProductMasterPort, ProductVariant } from '@openlinker/core/products';
 import {
   IProductsService,
@@ -66,11 +68,14 @@ import { ATTRIBUTE_PROJECTION_SERVICE_TOKEN } from '../../listings.tokens';
 import { IAttributeProjectionService } from '../interfaces/attribute-projection.service.interface';
 import type { IProductPublishBuilderService } from '../interfaces/product-publish-builder.service.interface';
 import type { BuildPublishProductCommandInput } from '../types/product-publish-builder.types';
-import type { AttributeProjectionMetadata } from '../types/attribute-projection.types';
+import type {
+  AttributeProjectionInput,
+  AttributeProjectionMetadata,
+} from '../types/attribute-projection.types';
 import type { RequiredToSellIssue } from '../../domain/types/required-to-sell.types';
 import { buildProjectionMetadata } from './build-projection-metadata';
 import { checkRequiredToSell } from './check-required-to-sell';
-import { flattenAttributes } from './variant-attributes.util';
+import { flattenAttributes, mergeSourceAttributes } from './variant-attributes.util';
 import { resolveCatalogueTaxRate } from './resolve-catalogue-tax-rate';
 
 @Injectable()
@@ -123,43 +128,6 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       throw new ProductPublishBuilderValidationException(issues);
     }
 
-    // Per-item overrides (#1831) WIN over server-derived defaults. A supplied
-    // (defined) array — even empty — is an explicit operator choice: it skips
-    // server-side provisioning / projection. Omitted (undefined) ⇒ derive as today.
-    const destinationCategoryIds =
-      input.destinationCategoryIds !== undefined
-        ? input.destinationCategoryIds
-        : await this.provisionCategory(input.connectionId, productMaster, variant.productId);
-    const parameters =
-      input.parameters !== undefined
-        ? input.parameters
-        : await this.projectParameters(
-            input,
-            masterConnectionId,
-            destinationCategoryIds[0] ?? null,
-            variant.attributes ?? {},
-            buildProjectionMetadata(product, variant, variant.gtin ?? variant.ean ?? null)
-          );
-
-    // ADR-046: the destination declares what it accepts in a description.
-    // Resolved here rather than inside `buildContent` so the resolution happens
-    // once per build and stays on the path that already awaits - the category
-    // provisioner's own resolution below is conditional and cannot be reused.
-    const destination = await this.integrationsService.getCapabilityAdapter<ShopProductManagerPort>(
-      input.connectionId,
-      'ProductPublisher'
-    );
-    const content = this.buildContent(
-      input.content,
-      product,
-      resolveShopDescriptionFormat(destination)
-    );
-
-    // Master-derived barcode/weight: prefer the variant's own value, fall back
-    // to the product's. Empty/absent ⇒ omitted (never sent as blank/zero).
-    const barcode = variant.gtin ?? variant.ean ?? undefined;
-    const weight = variant.weight ?? product.weight;
-
     // #1836 — a multi-variant product (>1 sibling) publishes as one grouped
     // shop record (WooCommerce variable product + variations). Mirrors the
     // marketplace #1065 populate decision (sibling count only; the read
@@ -178,6 +146,46 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       siblings.filter((sibling) => sibling.isStale !== true),
       variationImages
     );
+
+    // The destination declares whether it groups variants (#4711) and what it accepts
+    // in a description (ADR-046). Resolved once per build - the category provisioner's
+    // own resolution below is conditional and cannot be reused.
+    const destination = await this.integrationsService.getCapabilityAdapter<ShopProductManagerPort>(
+      input.connectionId,
+      'ProductPublisher'
+    );
+
+    // Per-item overrides (#1831) WIN over server-derived defaults. A supplied
+    // (defined) array — even empty — is an explicit operator choice: it skips
+    // server-side provisioning / projection. Omitted (undefined) ⇒ derive as today.
+    const destinationCategoryIds =
+      input.destinationCategoryIds !== undefined
+        ? input.destinationCategoryIds
+        : await this.provisionCategory(input.connectionId, productMaster, variant.productId);
+    const parameters =
+      input.parameters !== undefined
+        ? input.parameters
+        : await this.projectParameters(
+            input,
+            masterConnectionId,
+            destinationCategoryIds[0] ?? null,
+            mergeSourceAttributes(product.features, variant.attributes),
+            buildProjectionMetadata(product, variant, variant.gtin ?? variant.ean ?? null),
+            readSendUnmappedAttributes(connection.config)
+              ? { exceptNames: this.axesSentAsChoices(destination, variantGroup) }
+              : undefined
+          );
+
+    const content = this.buildContent(
+      input.content,
+      product,
+      resolveShopDescriptionFormat(destination)
+    );
+
+    // Master-derived barcode/weight: prefer the variant's own value, fall back
+    // to the product's. Empty/absent ⇒ omitted (never sent as blank/zero).
+    const barcode = variant.gtin ?? variant.ean ?? undefined;
+    const weight = variant.weight ?? product.weight;
 
     // #1844 / #2323 — hold back the destination's per-connection stock safety
     // buffer so a fast-moving item keeps a cushion and can't oversell between
@@ -295,6 +303,19 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
   }
 
   /**
+   * The axes the shop receives as the choices of the parent product, so sending them
+   * as parameters too would describe one name twice. Empty for a shop that publishes
+   * each variant on its own: a parameter is the only way its axes arrive.
+   */
+  private axesSentAsChoices(
+    destination: ShopProductManagerPort,
+    variantGroup: PublishProductVariantGroup | undefined
+  ): string[] {
+    const groups = isShopVariantGroupPublisher(destination) && destination.publishesVariantGroups();
+    return groups ? Object.keys(variantGroup?.groupAttributeValues ?? {}) : [];
+  }
+
+  /**
    * Provision the destination category path (open-provenance, ADR-024 §2) when
    * the shop adapter supports `CategoryProvisioner`. Best-effort: no provisioner
    * or no source categories → `[]` (publish uncategorised). The source path is
@@ -350,7 +371,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
   }
 
   /**
-   * Project the variant's attributes into neutral `OfferParameter[]` and gate
+   * Project the source attributes into neutral `OfferParameter[]` and gate
    * on unresolved required destination parameters (all sections — shops have no
    * offer/product split). `destinationCategoryId` null (uncategorised) ⇒ skip
    * projection (no category schema to project against).
@@ -360,7 +381,8 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
     sourceConnectionId: string,
     destinationCategoryId: string | null,
     attributes: Record<string, string>,
-    metadata: AttributeProjectionMetadata
+    metadata: AttributeProjectionMetadata,
+    passThroughUnmapped: AttributeProjectionInput['passThroughUnmapped']
   ): Promise<OfferParameter[]> {
     if (!destinationCategoryId) {
       return [];
@@ -376,6 +398,7 @@ export class ProductPublishBuilderService implements IProductPublishBuilderServi
       // the marketplace `OfferManager` (which they don't support — resolving it
       // would throw `CapabilityNotSupportedException`).
       destinationCapability: 'ProductPublisher',
+      ...(passThroughUnmapped ? { passThroughUnmapped } : {}),
     });
 
     if (projection.unresolvedRequired.length > 0) {

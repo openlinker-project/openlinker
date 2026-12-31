@@ -155,6 +155,48 @@ describe('BaselinkerSetupForm', () => {
     expect(screen.getByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products');
   });
 
+  it('should save the choices named for variant names with their separator', async () => {
+    const { create } = setup();
+
+    fillAccount();
+    await screen.findByLabelText('Catalogue');
+    expect(screen.queryByLabelText('Separator in the variant name')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Choices in the variant name'), {
+      target: { value: 'Colour, Size' },
+    });
+    expect(await screen.findByLabelText('Separator in the variant name')).toHaveValue(',');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Colour, Size')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create connection' }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          config: {
+            inventoryId: 307,
+            priceGroupId: 106,
+            language: 'pl',
+            variantAxes: ['Colour', 'Size'],
+            variantSeparator: ',',
+          },
+        })
+      )
+    );
+  });
+
+  it('should refuse two choices with the same name', async () => {
+    setup();
+
+    fillAccount();
+    fireEvent.change(await screen.findByLabelText('Choices in the variant name'), {
+      target: { value: 'Colour, colour' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(await screen.findByText('Each choice needs a different name')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create connection' })).toBeNull();
+  });
+
   it('should show why the connection test failed', async () => {
     setup({
       test: vi.fn<TestConnection>().mockResolvedValue({

@@ -46,7 +46,31 @@ describe('baselinkerConnectionConfig', () => {
     expect(baselinkerConnectionConfig.readConfigToForm(STORED)).toEqual({
       baselinkerPriceGroupId: '106',
       baselinkerLanguage: 'pl',
+      baselinkerVariantAxes: '',
+      baselinkerVariantSeparator: ',',
     });
+  });
+
+  it('should save the variant axes as a list, keep the spaces of the separator and read both back', () => {
+    const saved = baselinkerConnectionConfig.applyToConfig(STORED, {
+      baselinkerVariantAxes: ' Colour , Size,',
+      baselinkerVariantSeparator: ' - ',
+    });
+
+    expect(saved).toEqual({ ...STORED, variantAxes: ['Colour', 'Size'], variantSeparator: ' - ' });
+    expect(baselinkerConnectionConfig.readConfigToForm(saved)).toMatchObject({
+      baselinkerVariantAxes: 'Colour, Size',
+      baselinkerVariantSeparator: ' - ',
+    });
+  });
+
+  it('should clear emptied variant settings with null', () => {
+    expect(
+      baselinkerConnectionConfig.applyToConfig(STORED, {
+        baselinkerVariantAxes: ' , ',
+        baselinkerVariantSeparator: '',
+      })
+    ).toEqual({ ...STORED, variantAxes: null, variantSeparator: null });
   });
 
   it('should save a price group as a number and keep the rest of the config', () => {
@@ -72,6 +96,9 @@ describe('baselinkerConnectionConfig', () => {
     ['baselinkerPriceGroupId', '105', true],
     ['baselinkerLanguage', 'polish', false],
     ['baselinkerLanguage', '', true],
+    ['baselinkerVariantAxes', 'Colour, colour', false],
+    ['baselinkerVariantAxes', 'Colour, Size', true],
+    ['baselinkerVariantAxes', '', true],
   ])('should judge %s = "%s" as valid: %s', (field, value, valid) => {
     const rule =
       baselinkerConnectionConfig.schemaShape[

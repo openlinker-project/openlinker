@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 
 import {
+  isShopVariantGroupPublisher,
   ProductPublishRejectedException,
   ProductPublishTargetNotFoundException,
   type PublishProductCommand,
@@ -618,6 +619,10 @@ describe('WooCommerceProductPublisherAdapter', () => {
       attributes: [{ name: 'Color', value: 'Red' }],
       groupAttributeValues: { Color: ['Red', 'Blue'] },
     };
+
+    it('should declare that it publishes the variants of a product as one group', () => {
+      expect(isShopVariantGroupPublisher(adapter) && adapter.publishesVariantGroups()).toBe(true);
+    });
 
     it('should create the parent variable product then create the variation, returning both ids', async () => {
       http.post

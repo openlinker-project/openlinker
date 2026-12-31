@@ -2,7 +2,8 @@
  * Base Structured Section
  *
  * The Base settings on the edit-connection page: the catalogue the connection
- * reads (shown, not editable), the price group and the language.
+ * reads (shown, not editable), the price group, the language and how variant names
+ * are read.
  *
  * The pickers are fed by the account's own lists. When Base cannot be read they
  * fall back to typed values, so a wrong one can still be fixed. A stored value
@@ -89,6 +90,24 @@ export function BaselinkerStructuredSection({
     );
   }
 
+  function variantField(
+    field: 'baselinkerVariantAxes' | 'baselinkerVariantSeparator',
+    text: { label: string; description: string; placeholder?: string }
+  ): ReactElement {
+    const error = form.formState.errors[field]?.message;
+    return (
+      <FormField label={text.label} name={field} description={text.description} error={error}>
+        <Input
+          value={form.watch(field) ?? ''}
+          placeholder={text.placeholder}
+          disabled={!configIsParseable}
+          invalid={Boolean(error)}
+          onChange={(event) => syncStructuredToJson(field, event.target.value)}
+        />
+      </FormField>
+    );
+  }
+
   return (
     <>
       <FormField
@@ -130,6 +149,11 @@ export function BaselinkerStructuredSection({
         (catalogue?.languages ?? []).map((code) => ({ value: code, label: languageLabel(code) })),
         copy.defaultLanguage
       )}
+
+      {variantField('baselinkerVariantAxes', fields.variantAxes)}
+      {(form.watch('baselinkerVariantAxes') ?? '').trim() === ''
+        ? null
+        : variantField('baselinkerVariantSeparator', fields.variantSeparator)}
     </>
   );
 }

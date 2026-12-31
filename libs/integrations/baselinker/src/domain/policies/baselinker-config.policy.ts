@@ -19,6 +19,7 @@ export type BaselinkerConfigResult =
   | { readonly ok: false; readonly issues: readonly BaselinkerConfigIssue[] };
 
 const LANGUAGE = /^[a-z]{2}$/i;
+const DEFAULT_VARIANT_SEPARATOR = ',';
 
 function positiveInteger(raw: unknown): number | null {
   if (typeof raw !== 'number' && !(typeof raw === 'string' && /^\s*\d+\s*$/.test(raw))) {
@@ -52,7 +53,33 @@ export function parseBaselinkerConfig(
     }
   }
 
-  return inventoryId === null || priceGroupId === null || issues.length > 0
+  const rawSeparator = config?.variantSeparator;
+  let variantSeparator = DEFAULT_VARIANT_SEPARATOR;
+  if (typeof rawSeparator === 'string' && rawSeparator !== '') {
+    // Not trimmed: ` - ` splits `blue-grey - M` where `-` would break it.
+    variantSeparator = rawSeparator;
+  } else if (rawSeparator !== undefined && rawSeparator !== null && rawSeparator !== '') {
+    issues.push({ path: 'variantSeparator', message: 'must be text' });
+  }
+
+  const variantAxes = readAxisNames(config?.variantAxes);
+  if (variantAxes === null) {
+    issues.push({ path: 'variantAxes', message: 'must be a list of different, non-empty names' });
+  }
+
+  return inventoryId === null || priceGroupId === null || variantAxes === null || issues.length > 0
     ? { ok: false, issues }
-    : { ok: true, config: { inventoryId, priceGroupId, language } };
+    : { ok: true, config: { inventoryId, priceGroupId, language, variantSeparator, variantAxes } };
+}
+
+function readAxisNames(raw: unknown): string[] | null {
+  if (raw === undefined || raw === null) {
+    return [];
+  }
+  if (!Array.isArray(raw) || !raw.every((name): name is string => typeof name === 'string')) {
+    return null;
+  }
+  const names = raw.map((name) => name.trim());
+  const different = new Set(names.map((name) => name.toLowerCase())).size === names.length;
+  return different && !names.includes('') ? names : null;
 }

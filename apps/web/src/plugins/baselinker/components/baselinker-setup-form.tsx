@@ -3,7 +3,8 @@
  *
  * Guided wizard for a Base (BaseLinker) catalogue connection. Steps:
  *   1. Account - name and API token
- *   2. Catalogue - catalogue, price group and language, picked by name
+ *   2. Catalogue - catalogue, price group and language, picked by name, and how
+ *      variant names are read
  *   3. Review & connect
  *
  * Leaving step 1 reads the account's catalogues with the pasted token, so a wrong
@@ -48,6 +49,7 @@ import {
   BASELINKER_PLATFORM_TYPE,
   BASELINKER_SETUP_DEFAULT_VALUES,
   baselinkerSetupSchema,
+  readVariantAxes,
   toCreateConnectionInput,
   type BaselinkerSetupFormSubmission,
   type BaselinkerSetupFormValues,
@@ -59,7 +61,7 @@ const STEP_EVENT_IDS = ['Account', 'Catalogue', 'Review & connect'] as const;
 
 const STEP_FIELDS: ReadonlyArray<ReadonlyArray<Path<BaselinkerSetupFormValues>>> = [
   ['name', 'token'],
-  ['inventoryId', 'priceGroupId', 'language'],
+  ['inventoryId', 'priceGroupId', 'language', 'variantAxes', 'variantSeparator'],
   [],
 ];
 
@@ -350,6 +352,29 @@ export function BaselinkerSetupForm(): ReactElement {
                 ))}
               </Select>
             </FormField>
+
+            <FormField
+              label={copy.fields.variantAxes.label}
+              name="variantAxes"
+              error={errors.variantAxes?.message}
+              description={copy.fields.variantAxes.description}
+            >
+              <Input
+                {...form.register('variantAxes')}
+                placeholder={copy.fields.variantAxes.placeholder}
+                invalid={Boolean(errors.variantAxes)}
+              />
+            </FormField>
+
+            {readVariantAxes(values.variantAxes).length > 0 ? (
+              <FormField
+                label={copy.fields.variantSeparator.label}
+                name="variantSeparator"
+                description={copy.fields.variantSeparator.description}
+              >
+                <Input {...form.register('variantSeparator')} />
+              </FormField>
+            ) : null}
           </>
         ) : null}
 
@@ -364,6 +389,8 @@ export function BaselinkerSetupForm(): ReactElement {
               <dd>{priceGroup ? priceGroupLabel(priceGroup) : '-'}</dd>
               <dt>{copy.fields.language.label}</dt>
               <dd>{values.language ? languageLabel(values.language) : '-'}</dd>
+              <dt>{copy.fields.variantAxes.label}</dt>
+              <dd>{readVariantAxes(values.variantAxes).join(', ') || '-'}</dd>
             </dl>
             <Alert tone="info" title={copy.scope.title}>
               {copy.scope.body}

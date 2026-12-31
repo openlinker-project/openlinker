@@ -626,6 +626,10 @@ export type {
 // `ProductPublisher` adapter via `isShopProductVisibilityWriter`.
 export type { ShopProductVisibilityWriter } from './domain/ports/capabilities/shop-product-visibility-writer.capability';
 export { isShopProductVisibilityWriter } from './domain/ports/capabilities/shop-product-visibility-writer.capability';
+// Whether a shop publishes the variants of a product as one product with choices
+// (#4711). Guard-only, narrowed off the dispatched `ProductPublisher` adapter.
+export type { ShopVariantGroupPublisher } from './domain/ports/capabilities/shop-variant-group-publisher.capability';
+export { isShopVariantGroupPublisher } from './domain/ports/capabilities/shop-variant-group-publisher.capability';
 export type { SetShopProductVisibilityCommand } from './domain/types/shop-product-visibility.types';
 // Taxonomy-borrowing sub-capability (#1045): a `borrows` destination (ERLI)
 // names the owner taxonomy whose category/parameter ids it reuses verbatim.

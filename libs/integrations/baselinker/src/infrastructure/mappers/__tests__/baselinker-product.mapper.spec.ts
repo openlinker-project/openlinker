@@ -9,6 +9,7 @@ import {
   mapBaselinkerProduct,
   mapBaselinkerSimpleVariant,
   mapBaselinkerVariant,
+  mapBaselinkerVariantAttributes,
 } from '../baselinker-product.mapper';
 
 const ctx = { priceGroupId: 105, language: 'pl', currency: 'PLN' };
@@ -82,19 +83,21 @@ describe('mapBaselinkerProduct', () => {
 });
 
 describe('Base variants', () => {
-  it('should keep the photos and features a variant states itself', () => {
-    expect(mapBaselinkerVariant(SHIRT_BLACK, SHIRT, 'ol_p', ctx)).toMatchObject({
+  it('should keep the photos a variant states itself and the attributes it was given', () => {
+    const attributes = { Kolor: 'Czarny', Rozmiar: 'M' };
+
+    expect(mapBaselinkerVariant(SHIRT_BLACK, SHIRT, 'ol_p', ctx, attributes)).toMatchObject({
       productId: 'ol_p',
       sku: 'BLK-M',
       ean: '2000000016504',
       price: 49.9,
-      attributes: { Kolor: 'Czarny', Rozmiar: 'M' },
+      attributes,
       images: [SHIRT_BLACK_IMAGE],
     });
   });
 
-  it('should not report what a variant only inherits', () => {
-    expect(mapBaselinkerVariant(SHIRT_WHITE, SHIRT, 'ol_p', ctx)).toMatchObject({
+  it('should not report photos a variant only inherits', () => {
+    expect(mapBaselinkerVariant(SHIRT_WHITE, SHIRT, 'ol_p', ctx, null)).toMatchObject({
       attributes: null,
       images: null,
       price: 64.9,
@@ -102,13 +105,37 @@ describe('Base variants', () => {
   });
 
   it('should take the weight and size of the product when the variant states 0', () => {
-    expect(mapBaselinkerVariant(SHIRT_BLACK, SHIRT, 'ol_p', ctx)).toMatchObject({
+    expect(mapBaselinkerVariant(SHIRT_BLACK, SHIRT, 'ol_p', ctx, null)).toMatchObject({
       weight: 0.1,
       weightGrams: 100,
       lengthMm: 150,
       widthMm: 100,
       heightMm: 50,
     });
+  });
+
+  it('should describe the variants by their names when one of them states no parameters', () => {
+    const rows = new Map([
+      ['11', SHIRT_BLACK],
+      ['12', SHIRT_WHITE],
+    ]);
+
+    expect(
+      Object.fromEntries(
+        mapBaselinkerVariantAttributes(SHIRT, rows, 'pl', {
+          variantSeparator: ',',
+          variantAxes: ['Kolor', 'Rozmiar'],
+        }),
+      ),
+    ).toEqual({
+      '11': { Kolor: 'Czarny', Rozmiar: 'M' },
+      '12': { Kolor: 'Biały', Rozmiar: 'M' },
+    });
+    expect(
+      Object.fromEntries(
+        mapBaselinkerVariantAttributes(SHIRT, rows, 'pl', { variantSeparator: ',', variantAxes: [] }),
+      ),
+    ).toEqual({ '11': { Wariant: 'Czarny, M' }, '12': { Wariant: 'Biały, M' } });
   });
 
   it('should map a product without variants as its own variant', () => {

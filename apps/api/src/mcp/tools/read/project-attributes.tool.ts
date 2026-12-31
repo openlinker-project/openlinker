@@ -72,6 +72,7 @@ export function createProjectAttributesTool(
         // #1045 — without this a borrowing destination misses the owner's
         // mappings and the tool under-reports what would actually be sent.
         ...(context.borrowedTaxonomy ? { borrowedTaxonomy: context.borrowedTaxonomy } : {}),
+        ...(context.sendsUnmappedAttributes ? { passThroughUnmapped: { exceptNames: [] } } : {}),
       });
       return jsonResult(projectResult(result));
     },

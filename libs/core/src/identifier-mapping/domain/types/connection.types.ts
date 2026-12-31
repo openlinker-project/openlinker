@@ -112,6 +112,12 @@ export interface ConnectionConfig {
    */
   catalogueMode?: string | null;
   /**
+   * Whether a SHOP this connection publishes to receives a source attribute that no
+   * mapping and no rule uses, under its own name (#4711). Off unless it is `true`.
+   * Read via `readSendUnmappedAttributes` (`unmapped-attributes.types.ts`).
+   */
+  sendUnmappedAttributes?: boolean | null;
+  /**
    * Operator-defined payment-method map for an ORDER SOURCE connection (#3774):
    * `{ <the source's own payment identifier>: <neutral PaymentMethod> }`. It only
    * fills a method the platform itself reported as `unknown`, never overrides a

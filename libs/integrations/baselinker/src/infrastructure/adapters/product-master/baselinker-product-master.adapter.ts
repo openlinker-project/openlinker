@@ -55,6 +55,7 @@ import {
   mapBaselinkerProduct,
   mapBaselinkerSimpleVariant,
   mapBaselinkerVariant,
+  mapBaselinkerVariantAttributes,
   type BaselinkerMapContext,
 } from '../../mappers/baselinker-product.mapper';
 import { mapBaselinkerTaxRate } from '../../mappers/baselinker-tax-rate.mapper';
@@ -197,6 +198,7 @@ export class BaselinkerProductMasterAdapter
     const product = await this.products.readProduct(externalId, productId);
     const ctx = await this.mapContext();
     const rows = await this.products.readVariants(product);
+    const attributes = mapBaselinkerVariantAttributes(product, rows, ctx.language, this.config);
 
     const mapped =
       rows.size === 0
@@ -207,7 +209,10 @@ export class BaselinkerProductMasterAdapter
             ],
           ])
         : new Map(
-            [...rows].map(([id, row]) => [id, mapBaselinkerVariant(row, product, productId, ctx)]),
+            [...rows].map(([id, row]) => [
+              id,
+              mapBaselinkerVariant(row, product, productId, ctx, attributes.get(id) ?? null),
+            ]),
           );
 
     const internalIds = await this.identifierMapping.batchGetOrCreateInternalIds(

@@ -1,7 +1,7 @@
 /**
  * Destination Context Resolution (MCP mapping tools, #1488)
  *
- * Resolves the two facts the category-resolution and attribute-projection
+ * Resolves the facts the category-resolution and attribute-projection
  * services need about a destination but cannot derive themselves:
  *
  *  1. WHICH CAPABILITY exposes its live category schema. A marketplace serves
@@ -14,6 +14,8 @@
  *     Omitting this makes `resolve_category` report `manual` for a connection
  *     whose operator already has a working owner-authored mapping — a silent
  *     wrong answer that would make an agent author a redundant row.
+ *  3. WHETHER A SHOP receives attributes without a mapping (#4711). Omitting this
+ *     would report as dropped what a publish sends.
  *
  * `OfferBuilderService` and `ProductPublishBuilderService` each know their own
  * destination kind statically. An MCP tool does not: the agent supplies an
@@ -27,6 +29,7 @@
  *
  * @module apps/api/src/mcp/tools/read
  */
+import { readSendUnmappedAttributes } from '@openlinker/core/identifier-mapping';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type { OfferManagerPort } from '@openlinker/core/listings';
 import { isTaxonomyBorrower, type TaxonomyOwner } from '@openlinker/core/listings';
@@ -39,6 +42,8 @@ export interface DestinationContext {
   readonly destinationCapability: 'OfferManager' | 'ProductPublisher';
   /** Owner taxonomy this destination borrows, when it borrows one (#1045). */
   readonly borrowedTaxonomy?: TaxonomyOwner;
+  /** Set for a shop that receives attributes without a mapping under their own names (#4711). */
+  readonly sendsUnmappedAttributes?: true;
 }
 
 /**
@@ -72,7 +77,11 @@ export async function resolveDestinationContext(
   }
 
   if (await supportsCapability(integrationsService, destinationConnectionId, 'ProductPublisher')) {
-    return { destinationCapability: 'ProductPublisher' };
+    const { connection } = await integrationsService.getAdapter(destinationConnectionId);
+    return {
+      destinationCapability: 'ProductPublisher',
+      ...(readSendUnmappedAttributes(connection.config) ? { sendsUnmappedAttributes: true } : {}),
+    };
   }
 
   return { destinationCapability: 'OfferManager' };

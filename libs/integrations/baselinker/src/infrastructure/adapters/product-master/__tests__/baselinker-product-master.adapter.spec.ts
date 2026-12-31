@@ -46,8 +46,12 @@ const identifierMapping = {
   ),
 } as unknown as IdentifierMappingPort;
 
-function adapterOver(base: FakeBase): Promise<BaselinkerProductMasterAdapter> {
-  return createBaselinkerProductMaster(baseConnection(), {
+function adapterOver(
+  base: FakeBase,
+  config: Record<string, unknown> = {},
+): Promise<BaselinkerProductMasterAdapter> {
+  const connection = baseConnection();
+  return createBaselinkerProductMaster({ ...connection, config: { ...connection.config, ...config } }, {
     identifierMapping,
     credentialsResolver: { get: jest.fn().mockResolvedValue({ token: TOKEN }) },
     fetchImpl: base.fetch,
@@ -117,6 +121,15 @@ describe('BaselinkerProductMasterAdapter', () => {
         { id: 'ol_12', productId: 'ol_10', sku: 'WHT-M' },
       ]);
       expect(base.paramsOf('getInventoryProductsData').map((p) => p.products)).toEqual([[10], [11, 12]]);
+    });
+
+    it('should read the variant names as the connection is configured', async () => {
+      const adapter = await adapterOver(fakeBase(ANSWERS), { variantAxes: ['Kolor', 'Rozmiar'] });
+
+      expect((await adapter.getProductVariants('ol_10')).map((variant) => variant.attributes)).toEqual([
+        { Kolor: 'Czarny', Rozmiar: 'M' },
+        { Kolor: 'Biały', Rozmiar: 'M' },
+      ]);
     });
 
     it('should give a product without variants one synthetic variant', async () => {

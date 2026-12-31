@@ -53,6 +53,7 @@ import {
   type ShopProductManagerPort,
   type ShopProductPriceUpdater,
   type ShopProductVisibilityWriter,
+  type ShopVariantGroupPublisher,
   type SetShopProductVisibilityCommand,
   type ShopProductStatusReadResult,
   type ShopProductStatusReader,
@@ -136,7 +137,8 @@ export class WooCommerceProductPublisherAdapter
     ShopAttributeReader,
     ShopProductStatusReader,
     ShopProductPriceUpdater,
-    ShopProductVisibilityWriter
+    ShopProductVisibilityWriter,
+    ShopVariantGroupPublisher
 {
   private readonly logger = new Logger(WooCommerceProductPublisherAdapter.name);
 
@@ -159,6 +161,11 @@ export class WooCommerceProductPublisherAdapter
    */
   getDescriptionFormat(): DescriptionFormat {
     return WOOCOMMERCE_DESCRIPTION_FORMAT;
+  }
+
+  /** A grouped publish becomes one variable product with a variation per variant. */
+  publishesVariantGroups(): boolean {
+    return true;
   }
 
 

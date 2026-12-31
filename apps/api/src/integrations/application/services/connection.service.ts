@@ -85,6 +85,8 @@ import {
   CATALOGUE_MODE_CONFIG_KEY,
   CatalogueModeValues,
   isPresentButInvalidCatalogueMode,
+  SEND_UNMAPPED_ATTRIBUTES_CONFIG_KEY,
+  isPresentButInvalidSendUnmappedAttributes,
   readCatalogueMode,
   describeInvalidPaymentWritebackConfig,
   PaymentWritebackModeValues,
@@ -760,6 +762,17 @@ export class ConnectionService implements IConnectionService {
       `config.${CATALOGUE_MODE_CONFIG_KEY} must be one of: ${CatalogueModeValues.join(', ')}`,
       { allowed: allowedValues(CatalogueModeValues) }
     );
+  }
+
+  /**
+   * Refuse a `config.sendUnmappedAttributes` that is not a boolean (#4711). Any
+   * other value reads as off, so an operator who wrote `"true"` would believe the
+   * shop receives every attribute.
+   */
+  private validateSendUnmappedAttributesConfig(config: Record<string, unknown>): void {
+    if (!isPresentButInvalidSendUnmappedAttributes(config)) return;
+    const field = `config.${SEND_UNMAPPED_ATTRIBUTES_CONFIG_KEY}`;
+    throw connectionConfigInvalid(field, 'boolean', `${field} must be true or false`);
   }
 
   /**
@@ -1835,6 +1848,7 @@ export class ConnectionService implements IConnectionService {
         this.validateFulfilmentOwnedByDestinationConfig(config);
         this.validatePaymentWritebackConfig(config);
         this.validateCatalogueModeConfig(config);
+        this.validateSendUnmappedAttributesConfig(config);
         this.validateAutoDispatchConfig(config);
         await this.validateDeliveryOnDocumentsConfig(config);
         this.validateGiftOnDocumentsConfig(config);
@@ -2318,6 +2332,7 @@ export class ConnectionService implements IConnectionService {
         this.validateFulfilmentOwnedByDestinationConfig(patch.config);
         this.validatePaymentWritebackConfig(patch.config);
         this.validateCatalogueModeConfig(patch.config);
+        this.validateSendUnmappedAttributesConfig(patch.config);
         this.validateAutoDispatchConfig(patch.config);
         await this.validateDeliveryOnDocumentsConfig(patch.config);
         this.validateGiftOnDocumentsConfig(patch.config);

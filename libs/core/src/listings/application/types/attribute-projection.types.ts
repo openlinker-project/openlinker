@@ -51,6 +51,21 @@ export interface AttributeProjectionInput {
    * missing field skip, and manufacturer/phrase-scoped rules don't match.
    */
   metadata?: AttributeProjectionMetadata;
+  /**
+   * Send a source attribute that no mapping and no rule uses under its own name
+   * (#4711). Absent: it is left out and reported in `unmappedSourceKeys`.
+   *
+   * It only applies to a destination without a category schema: a schema has no
+   * place for a name it does not declare. A name a mapping or a rule already fills
+   * is never overwritten.
+   */
+  passThroughUnmapped?: {
+    /**
+     * Names the destination receives another way, compared without case (the axes
+     * of a variant group). They are neither sent nor reported as unmapped.
+     */
+    exceptNames: readonly string[];
+  };
 }
 
 /**
@@ -119,7 +134,8 @@ export interface AttributeProjectionResult {
    * destination's dictionary then rejected (`outcome: 'rejected'`), which is
    * otherwise invisible because it never reaches `parameters`. The offer wizard
    * reads this to say which values the operator's rules fill and which of them
-   * the marketplace will not accept; a publish ignores it.
+   * the marketplace will not accept; a publish ignores it. An attribute sent by
+   * `passThroughUnmapped` has no entry here: neither a rule nor a mapping produced it.
    */
   origins: ProjectedParameterOrigin[];
 }
