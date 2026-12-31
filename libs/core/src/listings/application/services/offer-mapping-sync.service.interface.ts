@@ -15,6 +15,11 @@ export interface OfferMappingSyncResult {
   scanned: number;
   linked: number;
   skipped: number;
+  /**
+   * The offers of this page that have a link to a variant, new or old. An offer
+   * that stays linked to another variant than this scan would choose is one too.
+   */
+  linkedOfferIds: string[];
   nextCursor: string | null;
 }
 

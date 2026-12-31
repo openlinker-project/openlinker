@@ -15,6 +15,7 @@
  * @see {@link IOrderProvisioningResumeService} for the contract and its four
  *   load-bearing properties
  */
+import { createHash } from 'crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import {
@@ -97,6 +98,31 @@ export class OrderProvisioningResumeService
     );
   }
 
+  async resumeOrdersOfLinkedOffers(scope: {
+    connectionId: string;
+    externalOfferIds: readonly string[];
+  }): Promise<MultipackReleaseResult> {
+    const linked = new Set(scope.externalOfferIds);
+    return this.resumeHeld(
+      `Linked offers of connection ${scope.connectionId}`,
+      () =>
+        Promise.resolve({
+          offerRefs: [...linked].map((externalId) => ({
+            connectionId: scope.connectionId,
+            externalId,
+          })),
+        }),
+      undefined,
+      // An order can wait for another line too, so it stays in the search. A key
+      // without a time starts it once for these offers and not on every scan. It
+      // is hashed because a long order would not fit into the index on the key.
+      (order) => {
+        const offers = order.rawOfferIds.filter((id) => linked.has(id)).sort();
+        return `offer-linked:${createHash('sha256').update(JSON.stringify(offers)).digest('hex').slice(0, 32)}`;
+      }
+    );
+  }
+
   async resumeOrdersAwaitingShop(connectionId?: string): Promise<void> {
     const waiting =
       connectionId === undefined
@@ -122,7 +148,8 @@ export class OrderProvisioningResumeService
   private async resumeHeld(
     label: string,
     buildFilter: () => Promise<HeldOrdersFilter>,
-    excludeOrderId?: string
+    excludeOrderId?: string,
+    wave?: (order: OrderRecord) => string
   ): Promise<MultipackReleaseResult> {
     return this.resumePages(
       label,
@@ -130,7 +157,7 @@ export class OrderProvisioningResumeService
         const filter = await buildFilter();
         return (page) => this.orderRecordRepository.findHeldByReasonCode(filter, page);
       },
-      undefined,
+      wave,
       excludeOrderId
     );
   }

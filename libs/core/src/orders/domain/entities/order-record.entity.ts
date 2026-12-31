@@ -1035,6 +1035,20 @@ export class OrderRecord {
   }
 
   /**
+   * The channel offers that the lines of this order name, each one once. Read
+   * from the unresolved snapshot, because a held order has no resolved items.
+   */
+  get rawOfferIds(): string[] {
+    const { items } = this.orderSnapshot;
+    const ids = (Array.isArray(items) ? (items as unknown[]) : []).flatMap((item) => {
+      const ref = (item as { productRef?: { type?: unknown; externalId?: unknown } | null } | null)
+        ?.productRef;
+      return ref?.type === 'offer' && typeof ref.externalId === 'string' ? [ref.externalId] : [];
+    });
+    return [...new Set(ids)];
+  }
+
+  /**
    * The bundle lines of this order with their frozen components (#3624). Empty
    * when the order carries no bundle. Pure derivation of the frozen expansion.
    */

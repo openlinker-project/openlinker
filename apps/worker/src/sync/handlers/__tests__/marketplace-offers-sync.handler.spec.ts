@@ -16,12 +16,17 @@ describe('MarketplaceOffersSyncHandler', () => {
   let syncLock: { acquire: jest.Mock; release: jest.Mock; extend: jest.Mock };
   type OfferMappingSyncServiceLike = { sync: jest.Mock };
   let offerMappingSync: OfferMappingSyncServiceLike;
+  let orderResume: { resumeOrdersOfLinkedOffers: jest.Mock };
   let jobEnqueue: jest.Mocked<JobEnqueuePort>;
   let cursorRepository: jest.Mocked<ConnectionCursorRepositoryPort>;
 
   beforeEach(() => {
     offerMappingSync = {
       sync: jest.fn(),
+    };
+
+    orderResume = {
+      resumeOrdersOfLinkedOffers: jest.fn().mockResolvedValue({ held: 0, notResumed: 0 }),
     };
 
     jobEnqueue = {
@@ -46,7 +51,8 @@ describe('MarketplaceOffersSyncHandler', () => {
       jobEnqueue,
       cursorRepository,
       syncLock as never,
-      { get: jest.fn().mockReturnValue(undefined) } as never
+      { get: jest.fn().mockReturnValue(undefined) } as never,
+      orderResume as never
     );
   });
 
@@ -74,6 +80,7 @@ describe('MarketplaceOffersSyncHandler', () => {
       scanned: 10,
       linked: 5,
       skipped: 5,
+      linkedOfferIds: [],
       nextCursor: '50',
     });
 
@@ -101,6 +108,37 @@ describe('MarketplaceOffersSyncHandler', () => {
     );
   });
 
+  it('should start the orders that wait for a linked offer of the page', async () => {
+    offerMappingSync.sync.mockResolvedValue({
+      scanned: 2,
+      linked: 1,
+      skipped: 1,
+      linkedOfferIds: ['offer-1'],
+      nextCursor: null,
+    });
+
+    await handler.execute(createJob({ schemaVersion: 1, limit: 50 }));
+
+    expect(orderResume.resumeOrdersOfLinkedOffers).toHaveBeenCalledWith({
+      connectionId: 'connection-1',
+      externalOfferIds: ['offer-1'],
+    });
+  });
+
+  it('should look for no orders when the page has no linked offer', async () => {
+    offerMappingSync.sync.mockResolvedValue({
+      scanned: 1,
+      linked: 0,
+      skipped: 1,
+      linkedOfferIds: [],
+      nextCursor: null,
+    });
+
+    await handler.execute(createJob({ schemaVersion: 1, limit: 50 }));
+
+    expect(orderResume.resumeOrdersOfLinkedOffers).not.toHaveBeenCalled();
+  });
+
   it('does not enqueue follow-up job when nextCursor is null', async () => {
     const job = createJob({ schemaVersion: 1, limit: 50 });
 
@@ -108,6 +146,7 @@ describe('MarketplaceOffersSyncHandler', () => {
       scanned: 10,
       linked: 5,
       skipped: 5,
+      linkedOfferIds: [],
       nextCursor: null,
     });
 
@@ -129,6 +168,7 @@ describe('MarketplaceOffersSyncHandler', () => {
       scanned: 1,
       linked: 0,
       skipped: 1,
+      linkedOfferIds: [],
       nextCursor: 'event-11',
     });
 
@@ -165,6 +205,7 @@ describe('MarketplaceOffersSyncHandler', () => {
       scanned: 0,
       linked: 0,
       skipped: 0,
+      linkedOfferIds: [],
       nextCursor: 'event-10',
     });
 

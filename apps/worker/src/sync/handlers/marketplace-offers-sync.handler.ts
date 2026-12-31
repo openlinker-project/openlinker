@@ -2,7 +2,9 @@
  * Marketplace Offers Sync Handler (Generic)
  *
  * Thin delegate for jobs of type 'marketplace.offers.sync'. Delegates
- * offer mapping population to core OfferMappingSyncService.
+ * offer mapping population to core OfferMappingSyncService, then starts the
+ * orders that waited for a linked offer again (#4726). The two meet here because
+ * `listings` must not depend on the order services.
  *
  * @module apps/worker/src/sync/handlers
  */
@@ -25,6 +27,10 @@ import {
   IOfferMappingSyncService,
   OFFER_MAPPING_SYNC_SERVICE_TOKEN,
 } from '@openlinker/core/listings';
+import {
+  IOrderProvisioningResumeService,
+  ORDER_PROVISIONING_RESUME_SERVICE_TOKEN,
+} from '@openlinker/core/orders';
 import { ConfigService } from '@nestjs/config';
 import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 import { Logger } from '@openlinker/shared/logging';
@@ -45,7 +51,9 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
     private readonly cursorRepository: ConnectionCursorRepositoryPort,
     @Inject(SYNC_LOCK_TOKEN)
     private readonly syncLock: SyncLockPort,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Inject(ORDER_PROVISIONING_RESUME_SERVICE_TOKEN)
+    private readonly orderResume: IOrderProvisioningResumeService
   ) {}
 
   /**
@@ -101,6 +109,18 @@ export class MarketplaceOffersSyncHandler implements SyncJobHandler {
       this.logger.log(
         `marketplace.offers.sync completed (connection=${job.connectionId}): scanned=${result.scanned}, linked=${result.linked}, skipped=${result.skipped}`
       );
+
+      if (result.linkedOfferIds.length > 0) {
+        const orders = await this.orderResume.resumeOrdersOfLinkedOffers({
+          connectionId: job.connectionId,
+          externalOfferIds: result.linkedOfferIds,
+        });
+        if (orders.held > 0) {
+          this.logger.log(
+            `Orders waiting for a linked offer (connection=${job.connectionId}): found=${orders.held}, notResumed=${orders.notResumed}`
+          );
+        }
+      }
 
       const nextCursor = result.nextCursor;
       const cursorAdvanced = typeof nextCursor === 'string' && nextCursor !== effectiveCursor;

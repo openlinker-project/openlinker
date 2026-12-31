@@ -66,7 +66,7 @@ export class OfferMappingSyncService implements IOfferMappingSyncService {
         `Connection ${connectionId} supports no offer feed (${feedType}); skipping offers-sync ` +
           `(offer mappings for this marketplace are created at offer-creation time).`
       );
-      return { scanned: 0, linked: 0, skipped: 0, nextCursor: null };
+      return { scanned: 0, linked: 0, skipped: 0, linkedOfferIds: [], nextCursor: null };
     }
 
     const feed = await this.loadOfferFeed(marketplace, {
@@ -85,6 +85,7 @@ export class OfferMappingSyncService implements IOfferMappingSyncService {
 
     let linked = 0;
     let skipped = 0;
+    const linkedOfferIds: string[] = [];
 
     for (const item of items) {
       const result = this.offerLinking.linkOffer(item, lookups);
@@ -103,12 +104,14 @@ export class OfferMappingSyncService implements IOfferMappingSyncService {
             }
           );
           linked += 1;
+          linkedOfferIds.push(item.offerId);
         } catch (error) {
           if (error instanceof IdentifierMappingConflictException) {
             this.logger.warn(
               `Offer mapping conflict for offerId=${item.offerId} (connection=${connectionId}): ${error.message}`
             );
             skipped += 1;
+            linkedOfferIds.push(item.offerId);
             continue;
           }
           throw error;
@@ -122,6 +125,7 @@ export class OfferMappingSyncService implements IOfferMappingSyncService {
       scanned: items.length,
       linked,
       skipped,
+      linkedOfferIds,
       nextCursor: feed.nextCursor ?? null,
     };
   }
