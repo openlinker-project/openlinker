@@ -32,6 +32,7 @@ import {
   InvalidParcelProfileException,
   UnknownProviderServiceException,
   ProviderServiceCatalogUnavailableException,
+  CarrierDoesNotLinkParcelsException,
 } from '@openlinker/core/mappings';
 import { UpsertRoutingRulesDto } from './dto/upsert-routing-rules.dto';
 import { RoutingRuleResponseDto } from './dto/routing-rule-response.dto';
@@ -87,7 +88,9 @@ export class FulfillmentRoutingController {
   @ApiResponse({ status: 200, type: [RoutingRuleResponseDto] })
   @ApiResponse({
     status: 400,
-    description: 'Incompatible processor, duplicate method, or a provider service outside the catalog',
+    description:
+      'Incompatible processor, duplicate method, a provider service outside the catalog, or a ' +
+      'new rule that sends a method only the sales channel\'s own carrier delivers to another carrier',
   })
   @ApiResponse({ status: 404, description: 'Connection not found' })
   @ApiResponse({ status: 409, description: 'Connection disabled' })
@@ -138,6 +141,12 @@ export class FulfillmentRoutingController {
         sourceDeliveryMethodId: error.sourceDeliveryMethodId,
         processorConnectionId: error.processorConnectionId,
         providerServiceId: error.providerServiceId,
+      });
+    }
+    if (error instanceof CarrierDoesNotLinkParcelsException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_CARRIER_DOES_NOT_LINK', error.message, {
+        sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+        processorConnectionId: error.processorConnectionId,
       });
     }
     if (error instanceof ProviderServiceCatalogUnavailableException) {

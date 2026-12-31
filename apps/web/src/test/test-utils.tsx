@@ -1153,6 +1153,9 @@ export function createMockApiClient(
       getRoutingRules: vi.fn().mockResolvedValue([]),
       replaceRoutingRules: vi.fn().mockResolvedValue([]),
       getRoutingCandidates: vi.fn().mockResolvedValue([]),
+      getParcelLink: vi
+        .fn()
+        .mockResolvedValue({ linksParcelsByItself: false, carrierOnlyDeliveryMethods: [], carriers: [] }),
       getAttributeRules: vi.fn().mockResolvedValue([]),
       upsertAttributeRule: vi.fn().mockResolvedValue(undefined),
       deleteAttributeRule: vi.fn().mockResolvedValue(undefined),

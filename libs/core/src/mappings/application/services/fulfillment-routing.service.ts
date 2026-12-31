@@ -23,10 +23,15 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import {
+  type AdapterMetadata,
   type CoreCapability,
   IIntegrationsService,
   INTEGRATIONS_SERVICE_TOKEN,
 } from '@openlinker/core/integrations';
+import type { OrderFulfillmentReadback } from '@openlinker/core/orders';
+// The `/types` cycle-breaker: `orders` value-imports this context, so the main
+// barrel would close a CJS module-load cycle.
+import { readChannelParcelLink, type ChannelParcelLink } from '@openlinker/core/orders/types';
 import {
   CONNECTION_PORT_TOKEN,
   NO_SERVICE,
@@ -54,6 +59,14 @@ import { InvalidParcelProfileException } from '../../domain/exceptions/invalid-p
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
 import { UnknownProviderServiceException } from '../../domain/exceptions/unknown-provider-service.exception';
 import { ProviderServiceCatalogUnavailableException } from '../../domain/exceptions/provider-service-catalog-unavailable.exception';
+import { CarrierDoesNotLinkParcelsException } from '../../domain/exceptions/carrier-does-not-link-parcels.exception';
+import {
+  NO_PARCEL_LINK,
+  isRefusedParcelLinkRoute,
+  judgeParcelLink,
+  type ParcelLinkAssessment,
+  type ParcelLinkCarrier,
+} from '../../domain/types/parcel-link.types';
 // Type-only: `shipping` value-imports this context (MappingsModule, tokens), so a
 // value import of its guard here would close a CJS module-load cycle.
 import type {
@@ -77,6 +90,8 @@ const ORDER_PROCESSOR_MANAGER_CAPABILITY: CoreCapability = 'OrderProcessorManage
  * the InPost adapter manifest that registers it.
  */
 const SHIPPING_PROVIDER_MANAGER_CAPABILITY = 'ShippingProviderManager';
+/** Capability whose adapter carries the parcel-link declaration (#4692, #4739). */
+const ORDER_SOURCE_CAPABILITY: CoreCapability = 'OrderSource';
 
 @Injectable()
 export class FulfillmentRoutingService implements IFulfillmentRoutingService {
@@ -175,8 +190,32 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     await this.integrations.getAdapter(sourceConnectionId);
     const catalogs: CatalogCache = new Map();
     let saved: FulfillmentRoutingRule[] | undefined;
+    // Read once, and only when a new or changed carrier rule needs it.
+    let channel: ChannelParcelLink | null | undefined;
     for (const item of items) {
-      await this.assertCompatible(sourceConnectionId, item);
+      const metadata = await this.assertCompatible(sourceConnectionId, item);
+      // #4739: a rule that already exists and does not change is not refused,
+      // so the other rules can still be saved.
+      if (item.processorKind === FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier) {
+        saved ??= await this.repository.findBySourceConnectionId(sourceConnectionId);
+        if (!this.isUnchangedProcessor(saved, item)) {
+          // Not `??=`: a source without a declaration reads `null`, once.
+          if (channel === undefined) channel = await this.readChannelParcelLink(sourceConnectionId);
+          if (
+            channel &&
+            isRefusedParcelLinkRoute(
+              channel,
+              item.sourceDeliveryMethodId,
+              judgeParcelLink(channel, metadata),
+            )
+          ) {
+            throw new CarrierDoesNotLinkParcelsException(
+              item.sourceDeliveryMethodId,
+              item.processorConnectionId,
+            );
+          }
+        }
+      }
       // Only rules naming a new or changed service pay for a live catalog read:
       // an unchanged one was checked when saved (and `resolveService` still
       // refuses a since-withdrawn id at label time), so a broker outage does not
@@ -189,6 +228,45 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       }
     }
     return this.repository.replaceForConnection(sourceConnectionId, items);
+  }
+
+  async getParcelLink(sourceConnectionId: string): Promise<ParcelLinkAssessment> {
+    // Throws ConnectionNotFoundException (404) for an unknown source.
+    await this.connectionPort.get(sourceConnectionId);
+    const channel = await this.readChannelParcelLink(sourceConnectionId);
+    if (!channel) return NO_PARCEL_LINK;
+
+    // Every connection that is not archived, so a rule that points at a
+    // disabled carrier still shows its warning. Metadata only: no adapter is
+    // built, and a connection whose plugin is gone is left out.
+    const connections = await this.connectionPort.list();
+    const verdicts = await Promise.all(
+      connections
+        .filter((connection) => connection.id !== sourceConnectionId)
+        .map(async (connection): Promise<ParcelLinkCarrier | null> => {
+          try {
+            const metadata = await this.integrations.resolveAdapterMetadata({
+              platformType: connection.platformType,
+              adapterKey: connection.adapterKey,
+            });
+            if (!metadata.supportedCapabilities.includes(SHIPPING_PROVIDER_MANAGER_CAPABILITY)) {
+              return null;
+            }
+            return { connectionId: connection.id, verdict: judgeParcelLink(channel, metadata) };
+          } catch (error) {
+            this.logger.debug(
+              `Skipping connection ${connection.id} in the parcel-link answer: adapter metadata ` +
+                `unresolved (${(error as Error).message})`,
+            );
+            return null;
+          }
+        }),
+    );
+    return {
+      linksParcelsByItself: true,
+      carrierOnlyDeliveryMethods: channel.carrierOnlyDeliveryMethods,
+      carriers: verdicts.filter((carrier): carrier is ParcelLinkCarrier => carrier !== null),
+    };
   }
 
   async resolve(query: FulfillmentRoutingQuery): Promise<FulfillmentRoutingResolution> {
@@ -310,7 +388,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
   private async assertCompatible(
     sourceConnectionId: string,
     item: FulfillmentRoutingRuleInput,
-  ): Promise<void> {
+  ): Promise<AdapterMetadata> {
     const { processorKind, processorConnectionId } = item;
     const { metadata } = await this.integrations.getAdapter(processorConnectionId);
     await this.salesSpaceScope.assertMayWorkTogether(sourceConnectionId, processorConnectionId);
@@ -323,6 +401,34 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     if (!compatible) {
       throw new IncompatibleProcessorException(processorConnectionId, processorKind, reason);
     }
+    return metadata;
+  }
+
+  /**
+   * The source's parcel-link declaration (#4692, #4739), or `null` when it has
+   * none or it cannot be read. Building the source adapter can fail (missing
+   * credentials, a disabled connection); the warning and the refusal are then
+   * left out rather than failing the whole read or save.
+   */
+  private async readChannelParcelLink(sourceConnectionId: string): Promise<ChannelParcelLink | null> {
+    let adapter: unknown;
+    try {
+      adapter = await this.integrations.getCapabilityAdapter<unknown>(
+        sourceConnectionId,
+        ORDER_SOURCE_CAPABILITY,
+      );
+    } catch (error) {
+      this.logger.debug(
+        `Parcel-link declaration of source ${sourceConnectionId} not read: ` +
+          (error instanceof Error ? error.message : String(error)),
+      );
+      return null;
+    }
+    // Inline method probe mirroring `isOrderFulfillmentReadback`: the guard is
+    // a value on the main `orders` barrel, which this context may not import.
+    const reader = adapter as Partial<OrderFulfillmentReadback> | null | undefined;
+    if (typeof reader?.readFulfillment !== 'function') return null;
+    return readChannelParcelLink(reader.linksParcelsByItself);
   }
 
   /**
@@ -393,6 +499,19 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
         error,
       );
     }
+  }
+
+  /** True when the saved rule for this method already names the same processor. */
+  private isUnchangedProcessor(
+    saved: FulfillmentRoutingRule[],
+    item: FulfillmentRoutingRuleInput,
+  ): boolean {
+    return saved.some(
+      (rule) =>
+        rule.sourceDeliveryMethodId === item.sourceDeliveryMethodId &&
+        rule.processorKind === item.processorKind &&
+        rule.processorConnectionId === item.processorConnectionId,
+    );
   }
 
   /** True when the saved rule for this method already names the same processor + service. */

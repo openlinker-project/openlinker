@@ -215,6 +215,11 @@
     "refunded": "Refunded",
     "shipped": "Shipped"
   },
+  "parcelLink": {
+    "brokerCarrier": "This sales channel may not show this parcel to the buyer. It links only labels from its own carrier to its orders.",
+    "carrierOnlyMethod": "Only the sales channel's own carrier delivers this method. Choose that carrier.",
+    "otherCarrier": "This sales channel will not show this parcel to the buyer. It links only labels from its own carrier to its orders."
+  },
   "parcelProfile": {
     "applyAction": "Apply",
     "boxIncomplete": "Enter length, width and height together, or leave all three empty.",

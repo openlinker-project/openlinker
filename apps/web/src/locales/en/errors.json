@@ -373,6 +373,7 @@
     "RETURN_REFUND_OBSERVATION_INVALID": "The refund details are not valid.",
     "RETURN_RESTOCK_ALREADY_BLOCKED": "A restock of this line is already blocked. Resolve it first.",
     "RETURN_RESTOCK_ATTESTATION_INVALID": "This line has no blocked restock to confirm.",
+    "ROUTING_CARRIER_DOES_NOT_LINK": "Only the sales channel's own carrier delivers this delivery method. Choose a carrier whose labels the channel links to its orders.",
     "ROUTING_DECISION_NOT_FOUND": "No fulfilment decision has been made for this order yet.",
     "ROUTING_DRAFT_RULES_INVALID": "Some draft rules cannot be tested. Check them and try again.",
     "ROUTING_DRAFT_RULE_IDS_DUPLICATE": "The draft contains the same rule more than once.",

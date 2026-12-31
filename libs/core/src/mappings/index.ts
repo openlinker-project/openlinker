@@ -49,6 +49,18 @@ export { DuplicateRoutingRuleException } from './domain/exceptions/duplicate-rou
 export { InvalidParcelProfileException } from './domain/exceptions/invalid-parcel-profile.exception';
 export { UnknownProviderServiceException } from './domain/exceptions/unknown-provider-service.exception';
 export { ProviderServiceCatalogUnavailableException } from './domain/exceptions/provider-service-catalog-unavailable.exception';
+export { CarrierDoesNotLinkParcelsException } from './domain/exceptions/carrier-does-not-link-parcels.exception';
+export {
+  ParcelLinkVerdictValues,
+  NO_PARCEL_LINK,
+  judgeParcelLink,
+  isRefusedParcelLinkRoute,
+} from './domain/types/parcel-link.types';
+export type {
+  ParcelLinkVerdict,
+  ParcelLinkCarrier,
+  ParcelLinkAssessment,
+} from './domain/types/parcel-link.types';
 export { CategoryMappingReassignSameConnectionException } from './domain/exceptions/category-mapping-reassign-same-connection.exception';
 export {
   FulfillmentProcessorKindValues,

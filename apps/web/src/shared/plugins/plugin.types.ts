@@ -1116,8 +1116,20 @@ export interface PlatformContribution {
    * `shippingNoticeEffect`, and an order says whether the channel shows the
    * parcel. `notLinked` is the full reason shown when it does not. Write it as a
    * getter, so the copy follows the language.
+   *
+   * The other three are shown before a label is chosen (#4739), on the routing
+   * rule and in the label form. The backend decides which carrier gets which
+   * text: `otherCarrier` for a carrier whose labels do not link,
+   * `brokerCarrier` for a broker (the parcel may not appear), and
+   * `carrierOnlyMethod` for another carrier on a method that only the
+   * channel's carrier delivers (a rule that the backend refuses to save).
    */
-  parcelLink?: { readonly notLinked: string };
+  parcelLink?: {
+    readonly notLinked: string;
+    readonly otherCarrier: string;
+    readonly brokerCarrier: string;
+    readonly carrierOnlyMethod: string;
+  };
   /**
    * `true` when this CARRIER reports the courier pickup by itself (#4465), so a
    * shop on the "handed over" moment gets the number without anyone clicking.

@@ -32,6 +32,8 @@ export const mappingsQueryKeys = {
   routingRules: (connectionId: string) => ['mappings', connectionId, 'routing-rules'] as const,
   routingCandidates: (connectionId: string) =>
     ['mappings', connectionId, 'routing-candidates'] as const,
+  /** Whether each shipping connection's labels link to this source's orders (#4739). */
+  parcelLink: (connectionId: string) => ['mappings', connectionId, 'parcel-link'] as const,
   /** Operator-authored attribute mapping rules for a connection (#1841). */
   attributeRules: (connectionId: string) =>
     ['mappings', connectionId, 'attribute-rules'] as const,

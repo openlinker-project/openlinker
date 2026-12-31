@@ -192,6 +192,7 @@ describe('FulfillmentStatusSyncService', () => {
       // sync service; stub them so the Mocked<…> shape is satisfied.
       getRulesOf: jest.fn(),
       getCandidateProcessors: jest.fn(),
+      getParcelLink: jest.fn(),
       replaceRules: jest.fn(),
       listRules: jest.fn(),
     } as unknown as jest.Mocked<IFulfillmentRoutingService>;

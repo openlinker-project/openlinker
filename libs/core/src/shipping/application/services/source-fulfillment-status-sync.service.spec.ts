@@ -623,7 +623,7 @@ describe('SourceFulfillmentStatusSyncService', () => {
       makeShipment({ ...LABEL, trackingNumber: '6200', ...overrides });
 
     beforeEach(() => {
-      declare(true);
+      declare({ labelCarriers: ['inpost'], carrierOnlyDeliveryMethods: ['APM'] });
     });
 
     it('should store "linked" as soon as the channel shows a label that is not handed over yet', async () => {
@@ -793,7 +793,7 @@ describe('SourceFulfillmentStatusSyncService', () => {
       expect(result.created).toBe(1);
     });
 
-    it.each([undefined, false, 'yes'])(
+    it.each([undefined, false, 'yes', true, { labelCarriers: 'inpost' }])(
       'should leave every other channel as it was (declaration: %s)',
       async (declaration) => {
         declare(declaration);

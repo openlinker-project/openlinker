@@ -30,6 +30,10 @@ export {
   useRoutingRulesForConnections,
 } from './hooks/use-routing-rules';
 export { hasParcelProfile, summarizeParcelProfile } from './lib/parcel-profile';
+// The label form warns before a label from a carrier the channel does not link (#4739).
+export type { ParcelLink, ParcelLinkVerdict } from './api/mappings.types';
+export { useParcelLinkQuery, parcelLinkVerdictOf } from './hooks/use-parcel-link-query';
+export { ParcelLinkWarning } from './components/parcel-link-warning';
 // The OMS setup's Shipping step (#3958) edits routing and the label defaults
 // with these same components and rules, so there is one editor for each.
 export { FulfillmentRoutingSection } from './components/fulfillment-routing-section';

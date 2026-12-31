@@ -118,6 +118,21 @@ link works only when both are true:
 
 A parcel with another carrier does not show on the InPost order.
 
+### Warnings before you choose a carrier
+
+OpenLinker warns you before you save a carrier rule or buy a label, in two places: the carrier rule of a delivery
+method, and *One more label* or a replacement on an order.
+
+| Carrier | What OpenLinker does |
+|---|---|
+| *InPost - shipping labels* | No warning. |
+| Another carrier, for *Kurier InPost* | Warning: InPost will not show this parcel to the buyer. You can still save the rule or buy the label. |
+| Another carrier, for *Paczkomat InPost* | Only InPost delivers to its parcel lockers, so OpenLinker refuses a new rule. A rule saved earlier stays, and you can still save your other rules. |
+| A broker (for example Furgonetka) | Warning: InPost may not show this parcel. A broker can buy an InPost label, but it is not known yet whether InPost links it. OpenLinker never refuses a broker. |
+
+A seller may have a reason to send a courier parcel with another carrier, so the courier warning does not stop you.
+Change the carrier rule if the warning is not what you want.
+
 ### Why a parcel is missing in the InPost app
 
 After you buy a label, OpenLinker reads the order every 15 minutes and shows the result under *Shipping notice* on the

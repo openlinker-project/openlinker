@@ -29,6 +29,7 @@ export const dhlAdapterManifest: AdapterMetadata = {
   platformType: 'dhl',
   supportedCapabilities: ['ShippingProviderManager'],
   displayName: 'DHL Parcel Polska',
+  labelCarrier: 'dhl',
   version: '1.0.0',
   isDefault: true,
   // No `defaultRateLimit`, for the DPD reason (#1810 §1): a manifest default is

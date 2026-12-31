@@ -16,6 +16,7 @@ import type {
   FulfillmentRoutingResolution,
   FulfillmentRoutingRuleInput,
 } from '../../domain/types/fulfillment-routing.types';
+import type { ParcelLinkAssessment } from '../../domain/types/parcel-link.types';
 
 export interface IFulfillmentRoutingService {
   /** All routing rules scoped to a source connection. */
@@ -34,10 +35,20 @@ export interface IFulfillmentRoutingService {
   getCandidateProcessors(sourceConnectionId: string): Promise<CandidateProcessor[]>;
 
   /**
+   * Whether the labels of each shipping connection link to an order of this
+   * source (#4739). Empty when the source does not link parcels by itself, or
+   * when its declaration cannot be read. The routing-rule editor and the label
+   * form both read this, so they give the answer `replaceRules` acts on.
+   */
+  getParcelLink(sourceConnectionId: string): Promise<ParcelLinkAssessment>;
+
+  /**
    * Replace all routing rules for a source connection. Each rule's processor
    * is validated for capability + topology compatibility before persisting;
    * an incompatible rule throws `IncompatibleProcessorException` and no rules
-   * are written.
+   * are written. A new or changed rule that sends a method only the channel's
+   * own carrier delivers to another carrier throws
+   * `CarrierDoesNotLinkParcelsException` (#4739).
    */
   replaceRules(
     sourceConnectionId: string,

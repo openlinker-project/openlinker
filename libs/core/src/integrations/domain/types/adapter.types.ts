@@ -313,6 +313,23 @@ export interface AdapterMetadata {
   carrierChoice?: boolean;
 
   /**
+   * The carrier whose labels this shipping provider buys, in the canonical
+   * carrier vocabulary (`KnownCarrier`: `'inpost'`, `'dpd'`) (#4739). A sales
+   * channel that links parcels by itself names the carriers it links, and core
+   * compares the two. Absent: OpenLinker does not know the carrier and reads
+   * it as another carrier.
+   */
+  labelCarrier?: string;
+
+  /**
+   * `true` when one connection buys labels from several carriers (a broker,
+   * #4501). The carrier of a label then depends on the service, so for a sales
+   * channel that links parcels by itself core can only say that the parcel may
+   * not appear, and never refuses the broker (#4739).
+   */
+  shippingBroker?: boolean;
+
+  /**
    * Overrides `ConnectionService.create`'s inferred default for
    * `enabledCapabilities` when the caller omits the field entirely (#3350).
    *

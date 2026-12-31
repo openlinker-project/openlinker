@@ -23,6 +23,8 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { RoutingParcelDialog } from './routing-parcel-dialog';
 import { RoutingServiceSelect } from './routing-service-select';
+import { ParcelLinkWarning } from './parcel-link-warning';
+import { parcelLinkVerdictOf, useParcelLinkQuery } from '../hooks/use-parcel-link-query';
 import {
   EMPTY_PARCEL_DRAFT,
   draftFromFields,
@@ -44,6 +46,7 @@ import {
   FulfillmentProcessorKindValues,
   type FulfillmentProcessorKind,
   type MappingOption,
+  type ParcelLinkVerdict,
   type RoutingRuleInput,
 } from '../api/mappings.types';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -81,6 +84,8 @@ const ROUTING_MAX_CONTAINER_HEIGHT = 520;
 const ROUTING_PARCEL_LINE_HEIGHT = 30;
 /** Extra height of a row routed to a shipping connection, which may show a service picker. */
 const ROUTING_SERVICE_LINE_HEIGHT = 40;
+/** Extra height of a row that shows a parcel-link warning under its select (#4739). */
+const ROUTING_WARNING_LINE_HEIGHT = 64;
 /** The capability whose connections may sell several carrier services (#4501). */
 const SHIPPING_CAPABILITY = 'ShippingProviderManager';
 
@@ -144,6 +149,10 @@ export function RoutingRulesPanel({
   const candidatesQuery = useRoutingCandidatesQuery(connectionId);
   const connectionsQuery = useConnectionsQuery();
   const replaceMutation = useReplaceRoutingRules(connectionId);
+  // A channel that finds the parcel by itself warns next to a carrier whose
+  // labels it does not link (#4739). Extra information: a failed read shows no
+  // warning and never blocks editing.
+  const parcelLinkQuery = useParcelLinkQuery(connectionId);
 
   const savedRules = useMemo(() => rulesQuery.data ?? [], [rulesQuery.data]);
 
@@ -210,6 +219,26 @@ export function RoutingRulesPanel({
           .map((conn) => conn.id),
       ),
     [connectionsQuery.data],
+  );
+
+  const sourcePlatformType = useMemo(
+    () => (connectionsQuery.data ?? []).find((conn) => conn.id === connectionId)?.platformType,
+    [connectionsQuery.data, connectionId],
+  );
+
+  /** The parcel-link verdict for a row's chosen carrier, or null when no warning applies. */
+  const parcelLinkOf = useCallback(
+    (methodId: string): { verdict: ParcelLinkVerdict | null; carrierOnly: boolean } => {
+      const parsed = parseSelectionKey(selections[methodId] ?? DEFAULT_KEY);
+      // Only a carrier connection buys the label; the source's own shipping and
+      // the shop are not judged.
+      if (!parsed || parsed.kind !== 'ol_managed_carrier') return { verdict: null, carrierOnly: false };
+      return {
+        verdict: parcelLinkVerdictOf(parcelLinkQuery.data, parsed.connectionId),
+        carrierOnly: (parcelLinkQuery.data?.carrierOnlyDeliveryMethods ?? []).includes(methodId),
+      };
+    },
+    [selections, parcelLinkQuery.data],
   );
 
   const connName = useCallback(
@@ -464,6 +493,20 @@ export function RoutingRulesPanel({
     [selections, services, shippingConnectionIds],
   );
 
+  const renderParcelLink = useCallback(
+    (method: MappingOption): ReactNode => {
+      const { verdict, carrierOnly } = parcelLinkOf(method.value);
+      return (
+        <ParcelLinkWarning
+          sourcePlatformType={sourcePlatformType}
+          verdict={verdict}
+          carrierOnlyMethod={carrierOnly}
+        />
+      );
+    },
+    [parcelLinkOf, sourcePlatformType],
+  );
+
   const renderParcel = useCallback(
     (method: MappingOption): ReactNode => {
       if ((selections[method.value] ?? DEFAULT_KEY) === DEFAULT_KEY) return null;
@@ -507,13 +550,22 @@ export function RoutingRulesPanel({
         cell: (m) => (
           <div className="routing-route-cell">
             {renderProcessorSelect(m)}
+            {renderParcelLink(m)}
             {renderService(m)}
             {renderParcel(m)}
           </div>
         ),
       },
     ],
-    [sourceLabel, renderMethodLabel, renderProcessorSelect, renderService, renderParcel, routeCopy],
+    [
+      sourceLabel,
+      renderMethodLabel,
+      renderProcessorSelect,
+      renderParcelLink,
+      renderService,
+      renderParcel,
+      routeCopy,
+    ],
   );
 
   const cardView = useMemo<DataTableCardView<MappingOption>>(
@@ -522,12 +574,13 @@ export function RoutingRulesPanel({
       detail: (m) => (
         <>
           {renderProcessorSelect(m)}
+          {renderParcelLink(m)}
           {renderService(m)}
           {renderParcel(m)}
         </>
       ),
     }),
-    [renderMethodLabel, renderProcessorSelect, renderService, renderParcel],
+    [renderMethodLabel, renderProcessorSelect, renderParcelLink, renderService, renderParcel],
   );
 
   if (deliveryMethodsLoading || rulesQuery.isLoading || candidatesQuery.isLoading) {
@@ -552,11 +605,16 @@ export function RoutingRulesPanel({
     const parsed = parseSelectionKey(selections[m.value] ?? DEFAULT_KEY);
     return parsed !== null && shippingConnectionIds.has(parsed.connectionId);
   }).length;
+  const warningRows = rowMethods.filter((m) => {
+    const { verdict } = parcelLinkOf(m.value);
+    return verdict !== null && verdict !== 'links';
+  }).length;
   const containerHeight = Math.min(
     ROUTING_MAX_CONTAINER_HEIGHT,
     rowMethods.length * ROUTING_ROW_HEIGHT +
       labelledRows * ROUTING_PARCEL_LINE_HEIGHT +
       serviceRows * ROUTING_SERVICE_LINE_HEIGHT +
+      warningRows * ROUTING_WARNING_LINE_HEIGHT +
       8,
   );
 

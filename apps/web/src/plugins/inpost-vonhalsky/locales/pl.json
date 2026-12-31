@@ -20,7 +20,10 @@
   },
   "plugin": {
     "name": "InPost Buy - sprzedaż w aplikacji InPost",
+    "parcelBrokerCarrier": "InPost może nie pokazać tej paczki kupującemu. Z zamówieniem InPost Buy łączy się tylko etykieta InPost. Sprawdź, czy broker kupi etykietę InPost.",
+    "parcelLockerOtherCarrier": "Do Paczkomatu InPost dostarcza tylko InPost. Wybierz dla tej metody przewoźnika InPost.",
     "parcelNotLinked": "InPost nie widzi tej paczki. Etykieta łączy się z zamówieniem tylko wtedy, gdy kupisz ją przez InPost z adresem e-mail z zamówienia.",
+    "parcelOtherCarrier": "InPost nie pokaże tej paczki kupującemu. Z zamówieniem InPost Buy łączy się tylko etykieta InPost.",
     "setupCard": {
       "badge": "Kanał sprzedaży",
       "description": "Połącz swój sklep w InPost Buy (InPost Von Halsky), czyli marketplace w aplikacji InPost Mobile. To połączenie nie kupuje etykiet nadawczych."
