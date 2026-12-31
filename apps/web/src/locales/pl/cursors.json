@@ -155,6 +155,10 @@
         "name": "Zmiany ofert",
         "text": "Odczytuje zmiany Twoich ofert na Allegro, np. zakończenie albo edycję na Allegro, żeby OpenLinker pokazywał ten sam stan."
       },
+      "s-offer-events": {
+        "name": "Zdarzenia ofert InPost Buy",
+        "text": "Odczytuje zdarzenia ofert InPost Buy i łączy z produktem ofertę dodaną albo zmienioną od ostatniego odczytu. Pełny przegląd ofert nadal działa co 30 minut."
+      },
       "s-orders": {
         "name": "Nowe zamówienia",
         "text": "Odczytuje nowe i zmienione zamówienia z kanału marketplace'u i tworzy je w OpenLinkerze."

@@ -13,7 +13,7 @@ price, reads their live status, and reads orders. It does not create offers yet.
 |---|---|
 | **Adapter key** | `inpost.vonhalsky.v1` |
 | **Platform type** | `inpost-vonhalsky` |
-| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferPriceBatchUpdater`, `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
+| **Capabilities** | `OfferManager`, with `OfferLister`, `OfferEventReader`, `OfferQuantityBatchUpdater`, `PendingQuantityAckReconciler`, `OfferFieldUpdater` (price only), `OfferPriceBatchUpdater`, `OfferCurrencyDeclarer`, `OfferStatusReader` and `OfferStockRestorer`; `OrderSource`, with `SourceOptionsReader`, `RefundSourceReader` and `OrderCancelPreflight` |
 
 ## Setup
 
@@ -66,6 +66,27 @@ turns it off.
 - A SKU or an EAN that two variants share links nothing.
 - The SKU that InPost returns is not used. InPost can attach an offer to an existing product card, and then
   the SKU can belong to another seller.
+
+### Offer events
+
+The `inpost-vonhalsky-offer-events-sync` task runs every 5 minutes. It reads the offer events since its cursor
+(`inpost.offers.lastEventId`) and links the offers that they name, with the same rules as the full scan. So an
+offer that the seller adds or changes in the InPost panel is linked before the next full scan. Without a new
+event the task makes one call.
+
+- InPost lists the newest event first, pages only backwards and keeps an event for 72 hours. The task reads
+  back to its cursor, at most 1 000 events per run. When more came, the oldest of them are left to the full scan.
+- The task links at most 30 offers per run, the oldest first, and then continues at once from where it stopped.
+- An event carries only the offer id and its `externalId`, so the task reads the offer. InPost does not show a
+  new offer for about 2 minutes. Such an offer is linked by the `externalId` of its event, unless its newest
+  event is `CLOSED` or `REJECTED`.
+- A cursor older than 72 hours is not paged through, because the events after it can be gone. The task logs a
+  warning, starts from the newest event and leaves the rest to the full scan. The first run starts from the
+  newest event too.
+- A batch stock change and a sale send no offer event (#4658, E46 and E56). The events change only the links:
+  the status, price and stock that OpenLinker shows come from the status sync.
+- Not checked on Stage yet: the events of an offer that the seller changes in the panel. The paging follows the
+  specification.
 
 ## Stock
 
@@ -167,6 +188,7 @@ Set a variable to `false` in the worker's environment to turn a task off.
 | Task | Variable |
 |---|---|
 | Offer link | `OL_INPOST_VONHALSKY_OFFERS_SYNC_SCHEDULER_ENABLED` |
+| Offer events | `OL_INPOST_VONHALSKY_OFFER_EVENTS_SCHEDULER_ENABLED` |
 | Stock read-back | `OL_INPOST_VONHALSKY_STOCK_READBACK_SCHEDULER_ENABLED` |
 | Offer status | `OL_INPOST_VONHALSKY_OFFER_STATUS_SYNC_SCHEDULER_ENABLED` |
 

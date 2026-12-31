@@ -10,6 +10,9 @@
  *
  * Stock: see `VonHalskyStockWriter` and `VonHalskyStockReconciler`.
  *
+ * Events: see `VonHalskyOfferEventFeed`. The offer events link a new or
+ * changed offer between two full scans (#4765).
+ *
  * Price: see `VonHalskyPriceWriter` and `VonHalskyPriceReconciler`. One price
  * goes through `updateOfferFields`, many through `updateOfferPricesBatch`
  * (#4764). The read-back pass that core runs for the stock
@@ -27,6 +30,7 @@ import {
   OfferNotFoundOnMarketplaceException,
   type DescriptionFormat,
   type OfferCurrencyDeclarer,
+  type OfferEventReader,
   type OfferFeedInput,
   type OfferFeedOutput,
   type OfferFieldUpdater,
@@ -62,7 +66,10 @@ import type { VonHalskyStockWriteRepositoryPort } from '../../domain/ports/vonha
 import type { VonHalskyOffer } from '../../domain/types/vonhalsky-offer.types';
 import type { IVonHalskyHttpClient } from '../http/vonhalsky-http-client.interface';
 import { VonHalskyOfferCommandReader } from '../http/vonhalsky-offer-command.reader';
+import { readVonHalskyOfferEvent } from '../mappers/vonhalsky-event.mapper';
 import { isLinkableVonHalskyOffer, toVonHalskyOfferFeedItem } from '../mappers/vonhalsky-offer.mapper';
+import { VonHalskyEventReader } from './vonhalsky-event-reader';
+import { VonHalskyOfferEventFeed } from './vonhalsky-offer-event-feed';
 import { VONHALSKY_MAX_OFFER_PAGE, VonHalskyOfferReader } from './vonhalsky-offer-reader';
 import { VonHalskyPriceReconciler } from './vonhalsky-price-reconciler';
 import { VonHalskyPriceWriter } from './vonhalsky-price-writer';
@@ -91,6 +98,7 @@ export class VonHalskyOfferManagerAdapter
   implements
     OfferManagerPort,
     OfferLister,
+    OfferEventReader,
     OfferQuantityBatchUpdater,
     PendingQuantityAckReconciler,
     OfferFieldUpdater,
@@ -101,6 +109,7 @@ export class VonHalskyOfferManagerAdapter
 {
   private readonly logger = new Logger(VonHalskyOfferManagerAdapter.name);
   private readonly offers: VonHalskyOfferReader;
+  private readonly offerEvents: VonHalskyOfferEventFeed;
   private readonly stockWriter: VonHalskyStockWriter;
   private readonly stockReconciler: VonHalskyStockReconciler;
   private readonly priceWriter: VonHalskyPriceWriter;
@@ -116,6 +125,15 @@ export class VonHalskyOfferManagerAdapter
     priceWrites: VonHalskyPriceWriteRepositoryPort,
   ) {
     this.offers = new VonHalskyOfferReader(client, organizationId);
+    this.offerEvents = new VonHalskyOfferEventFeed(
+      connectionId,
+      new VonHalskyEventReader(client, organizationId, connectionId, {
+        path: '/offers/events',
+        name: 'offer',
+        read: readVonHalskyOfferEvent,
+      }),
+      this.offers,
+    );
     const commands = new VonHalskyOfferCommandReader(client, organizationId);
     this.stockWriter = new VonHalskyStockWriter(
       client,
@@ -163,6 +181,10 @@ export class VonHalskyOfferManagerAdapter
       items: records.filter(isLinkableVonHalskyOffer).map(toVonHalskyOfferFeedItem),
       nextCursor: hasMore ? formatVonHalskyOfferScanCursor({ scanId, offset: nextOffset }) : null,
     };
+  }
+
+  listOfferEvents(input: OfferFeedInput): Promise<OfferFeedOutput> {
+    return this.offerEvents.list(input);
   }
 
   async updateOfferQuantity(cmd: UpdateOfferQuantityCommand): Promise<void> {

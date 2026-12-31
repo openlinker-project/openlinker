@@ -16,6 +16,8 @@ describe('resolveCursorCatalogueEntry', () => {
     ['allegro.orders.lastEventId', 'event-bookmark', 'marketplace.orders.poll', null],
     ['prestashop.orders.dateUpd', 'event-bookmark', 'marketplace.orders.poll', null],
     ['erli.orders.inboxCursor', 'event-bookmark', 'marketplace.orders.poll', null],
+    ['allegro.offers.lastEventId', 'event-bookmark', 'marketplace.offers.sync', null],
+    ['inpost.offers.lastEventId', 'event-bookmark', 'marketplace.offers.sync', null],
     [
       'allegro.offerStatus.scanOffset',
       'rolling-offset',

@@ -7,7 +7,7 @@ import { connectionFixture } from '../../../__tests__/vonhalsky-test.helper';
 import { buildVonHalskySchedulerTasks } from '../vonhalsky-scheduler-tasks';
 
 describe('buildVonHalskySchedulerTasks', () => {
-  const [task, readback, status, ...others] = buildVonHalskySchedulerTasks();
+  const [task, events, readback, status, ...others] = buildVonHalskySchedulerTasks();
 
   it('should link offers of connections that have OfferManager on', () => {
     expect(others).toEqual([]);
@@ -25,6 +25,27 @@ describe('buildVonHalskySchedulerTasks', () => {
     expect(payload).toEqual({ schemaVersion: 1, limit: 30, cursor: null, feedType: 'offers' });
     expect(task.generateIdempotencyKey(connectionFixture(), '2026-12-29-10-30')).toBe(
       'marketplace:connection-1:offers:sync:2026-12-29-10-30',
+    );
+  });
+
+  it('should read the offer events every five minutes from the saved cursor', () => {
+    expect(events).toMatchObject({
+      platformType: 'inpost-vonhalsky',
+      requiredCapability: 'OfferManager',
+      jobType: 'marketplace.offers.sync',
+      cronExpression: '*/5 * * * *',
+      enabledEnvVar: 'OL_INPOST_VONHALSKY_OFFER_EVENTS_SCHEDULER_ENABLED',
+    });
+    expect(events.enabledDefault).toBeUndefined();
+    expect(events.generatePayload(connectionFixture())).toEqual({
+      schemaVersion: 1,
+      limit: 30,
+      cursor: null,
+      cursorKey: 'inpost.offers.lastEventId',
+      feedType: 'events',
+    });
+    expect(events.generateIdempotencyKey(connectionFixture(), '2026-12-29-10-30')).toBe(
+      'marketplace:connection-1:offers:events:2026-12-29-10-30',
     );
   });
 
