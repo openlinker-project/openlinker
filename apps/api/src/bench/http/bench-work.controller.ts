@@ -18,13 +18,14 @@
  * one buyer name per row and no configuration at all, and writes nothing. It
  * qualifies.
  *
- * ## No query parameters, deliberately
+ * ## One query parameter, and it can only narrow
  *
- * The scope is a property of the bench rather than of the request. A packer
- * must not be able to widen the read to another executor's work by editing a
- * query string, and no narrower one is needed: the bench's search field filters
- * rows the browser already holds, which is also why it can match a buyer's
- * surname without sending one to the server.
+ * The scope is a property of the bench rather than of the request: a packer must
+ * not be able to widen the read to another executor's work by editing a query
+ * string. `salesSpaceId` (#4667) narrows it, for everybody but a packer, and is
+ * read here because the list is capped - a filter in the browser would miss the
+ * parcels past the cap. The search field stays in the browser, which is also why
+ * it can match a buyer's surname without sending one to the server.
  *
  * ## `Assigned to other packers` is admin/operator only (#3340, ADR-071)
  *
@@ -37,7 +38,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Controller, Get, Inject, Post } from '@nestjs/common';
+import { Body, Query, Controller, Get, Inject, Post, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 import {
@@ -62,10 +63,15 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { hasPermission } from '../../auth/has-permission';
 import { benchPackerUnidentified } from './bench-errors';
+import { BenchWorkFilterDto } from './dto/bench-work-filter.dto';
+import { BenchAccessGuard } from './bench-access.guard';
+import { HideOriginInterceptor } from './hide-origin.interceptor';
 
 @ApiBearerAuth()
 @ApiTags('bench')
 @Controller('bench')
+@UseGuards(BenchAccessGuard)
+@UseInterceptors(HideOriginInterceptor)
 export class BenchWorkController {
   constructor(
     @Inject(BENCH_WORK_SERVICE_TOKEN)
@@ -84,9 +90,10 @@ export class BenchWorkController {
   })
   @ApiResponse({ status: 200, type: BenchWorkListResponseDto })
   async listBenchWork(
-    @CurrentUser() actor: AuthenticatedUser
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
   ): Promise<BenchWorkListResponseDto> {
-    return this.toDto(await this.bench.listBenchWork(actor.id, this.supervises(actor)));
+    return this.toDto(await this.bench.listBenchWork(actor.id, this.supervises(actor), salesSpaceId));
   }
 
   @Post('work/claim-next')
@@ -102,12 +109,13 @@ export class BenchWorkController {
   @ApiResponse({ status: 201, type: BenchClaimNextResultResponseDto })
   @ApiResponse({ status: 401, description: 'A claim must name the packer' })
   async claimNext(
-    @CurrentUser() user: AuthenticatedUser
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() { salesSpaceId }: BenchWorkFilterDto = {}
   ): Promise<BenchClaimNextResultResponseDto> {
     if (!user?.id) {
       throw benchPackerUnidentified('A claim must name the packer');
     }
-    return this.toClaimNextDto(await this.bench.claimNext(user.id, this.supervises(user)));
+    return this.toClaimNextDto(await this.bench.claimNext(user.id, this.supervises(user), salesSpaceId));
   }
 
   @Get('work/packed-today')
@@ -120,10 +128,11 @@ export class BenchWorkController {
   })
   @ApiResponse({ status: 200, type: BenchPackedTodayListResponseDto })
   async listPackedToday(
-    @CurrentUser() user?: AuthenticatedUser
+    @CurrentUser() user?: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
   ): Promise<BenchPackedTodayListResponseDto> {
     const { dayStart, dayEnd } = todayBounds(new Date());
-    return this.toPackedTodayDto(await this.bench.listPackedToday(dayStart, dayEnd, user?.id));
+    return this.toPackedTodayDto(await this.bench.listPackedToday(dayStart, dayEnd, user?.id, salesSpaceId));
   }
 
   @Get('metrics')
@@ -135,8 +144,11 @@ export class BenchWorkController {
       "outstanding backlog across every connection routed to this bench's packing executor.",
   })
   @ApiResponse({ status: 200, type: BenchMetricsResponseDto })
-  async getMetrics(@CurrentUser() user?: AuthenticatedUser): Promise<BenchMetricsResponseDto> {
-    return this.toMetricsDto(await this.bench.getMetrics(new Date(), user?.id));
+  async getMetrics(
+    @CurrentUser() user?: AuthenticatedUser,
+    @Query() { salesSpaceId }: BenchWorkFilterDto = {}
+  ): Promise<BenchMetricsResponseDto> {
+    return this.toMetricsDto(await this.bench.getMetrics(new Date(), user?.id, salesSpaceId));
   }
 
   /**

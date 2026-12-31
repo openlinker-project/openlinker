@@ -77,9 +77,11 @@ import {
   type FulfillmentTask,
 } from '../../features/fulfillment';
 import { usePackersQuery, type PackerSummary } from '../../features/users';
+import { useSalesSpaceNames } from '../../features/sales-spaces';
 import { useDemoMode } from '../../features/system';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { AccessGate } from '../../shared/ui/access-gate';
+import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { Alert, Button, EmptyState, EmptyValue, ErrorState, Input, KpiCard, KpiGrid, ListPagination, PageLayout, SegmentedControl } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 
@@ -142,6 +144,7 @@ function AssignPackingWorkBoard(): ReactElement {
     offset,
   });
   const packersQuery = usePackersQuery();
+  const salesSpaces = useSalesSpaceNames();
   const demoMode = useDemoMode();
   // `GET /users/packers` and the assignment PATCH are both
   // `@Roles('admin', 'operator')`, exactly who holds `orders:write`.
@@ -178,6 +181,9 @@ function AssignPackingWorkBoard(): ReactElement {
   const unassignedCount = tasks.filter((task) => task.assignedToUserId === null).length;
   const oldestUnassignedAge = formatUnassignedAge(oldestUnassignedSince(tasks));
 
+  const setSalesSpaceFilter = (value: string): void => {
+    setSearchParams(setFulfillmentFilterParam(searchParams, 'salesSpaceId', value));
+  };
   const setOrderFilter = (value: string): void => {
     setSearchParams(setFulfillmentFilterParam(searchParams, 'orderId', value));
   };
@@ -408,6 +414,7 @@ function AssignPackingWorkBoard(): ReactElement {
     >
       <div
         className="assign-packing-work-toolbar"
+        data-tour="packing-work"
         role="group"
         aria-label={worklistCopy.filter.groupLabel}
       >
@@ -422,6 +429,24 @@ function AssignPackingWorkBoard(): ReactElement {
             ]}
             onChange={setGroupBy}
           />
+        ) : null}
+        {/* With one sales space there is nothing to tell apart (#4667). */}
+        {salesSpaces.length > 1 ? (
+          <SearchableSelect
+            className="assign-packing-work-toolbar__filter"
+            aria-label={worklistCopy.filter.salesSpaceLabel}
+            value={filters.salesSpaceId ?? ''}
+            onChange={(event) => {
+              setSalesSpaceFilter(event.target.value);
+            }}
+          >
+            <option value="">{worklistCopy.filter.allSalesSpaces}</option>
+            {salesSpaces.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </SearchableSelect>
         ) : null}
         {/* `key` is the URL's own value, so the box REMOUNTS whenever the
             filter changes from outside it — which is what makes `Clear

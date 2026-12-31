@@ -115,6 +115,15 @@ export interface BenchChannel {
   readonly connectionId: string;
   readonly name: string;
   readonly platformType: string;
+  /** The sales space the channel belongs to (#4667); `null` when there is only one. */
+  readonly salesSpace?: BenchSalesSpace | null;
+}
+
+export interface BenchSalesSpace {
+  readonly id: string;
+  /** `null` until somebody names it. */
+  readonly name: string | null;
+  readonly color: string;
 }
 
 /** One connection's answer to a shipping notice (#4383). */

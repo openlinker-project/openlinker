@@ -53,7 +53,7 @@ import { Link } from 'react-router-dom';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { ApiError } from '../../../shared/api/api-error';
-import { useWriteAccess } from '../../../shared/auth/use-permission';
+import { useIsPackerSession, useWriteAccess } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { benchChipChannel } from '../lib/bench-chip-channel';
@@ -159,6 +159,8 @@ export function BenchDocumentsPanel({
   // rather than `undefined`: a session predating this field must read as
   // "unset" the same way an explicit clear does.
   const { session } = useSession();
+  // A packer is not told which connection works on the parcel (#4667).
+  const packer = useIsPackerSession();
   const stationLabel = session.user?.packStationLabel ?? null;
 
   const data = documents.data;
@@ -310,6 +312,8 @@ export function BenchDocumentsPanel({
         connection={
           labelInput.carrierName === null
             ? null
+            : packer
+              ? <span className="cell-meta">{labelInput.carrierName}</span>
             : label.carrierConnectionId != null
               ? (
                 <ConnectionChip
@@ -349,7 +353,7 @@ export function BenchDocumentsPanel({
         variant="bench"
         input={documentInput}
         connection={
-          data.document?.connectionId != null && documentInput.providerPlatformType !== null ? (
+          packer ? null : data.document?.connectionId != null && documentInput.providerPlatformType !== null ? (
             <ConnectionChip
               connectionId={data.document.connectionId}
               name={data.document?.connectionName ?? connectionsQuery.data?.find((c) => c.id === data.document?.connectionId)?.name ?? null}

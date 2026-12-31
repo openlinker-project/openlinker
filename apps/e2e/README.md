@@ -197,7 +197,7 @@ dashboard checkpoints).
 > guarded on `E2E_ATTENDED=1`) and is excluded from the default `test:e2e`. The
 > `smoke` project is read-only and safe to run anytime.
 
-### The firms page (`connections`)
+### The sales spaces page (`connections`)
 
 ```bash
 pnpm --filter @openlinker/e2e test:e2e:connections

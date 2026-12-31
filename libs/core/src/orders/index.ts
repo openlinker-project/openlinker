@@ -966,8 +966,10 @@ export { SourceOrderReferenceKindValues } from './application/interfaces/source-
 export { DeliveryKindValues, readDeliveryKind, type DeliveryKind } from './domain/types/delivery-kind.types';
 export {
   NO_ORDER_DESTINATION,
+  ONE_SHOP_ORDER_DESTINATION,
   ORDER_DESTINATION_CONFIG_KEY,
   chooseOrderShop,
+  canTakeOrders,
   isOrderShop,
   type OrderShopChoice,
 } from './domain/types/order-shop-choice.types';

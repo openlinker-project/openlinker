@@ -1,5 +1,5 @@
 /* note-chip (#4526): a quiet pill for a note that is fine but worth knowing. It rests
-   muted and dashed (nothing to do), and firms up under the pointer. */
+   muted and dashed (nothing to do), and sales-spaces up under the pointer. */
 .note-chip {
   display: inline-flex;
   align-items: center;

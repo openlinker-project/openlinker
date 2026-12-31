@@ -113,13 +113,13 @@ export const SalesDocumentUnresolvedReasonValues = [
    */
   'routed-connection-unavailable',
   /**
-   * Routing named an issuer of ANOTHER firm (ADR-093), typically through a
+   * Routing named an issuer of ANOTHER sales space (ADR-093), typically through a
    * country default, which can name only one. Issuing would put the wrong
    * seller on the document, so nothing is issued.
    */
-  'issuer-of-another-firm',
-  /** Several firms exist and nobody knows whose the selling account is. */
-  'source-without-firm',
+  'issuer-of-another-sales-space',
+  /** Several sales spaces exist and nobody knows whose the selling account is. */
+  'source-without-sales-space',
   /**
    * No rule matched and the country's last row says `hold` (#4507): the
    * operator chose to issue nothing automatically in this country. A choice,

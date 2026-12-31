@@ -13,3 +13,9 @@
 .tooltip__arrow {
   fill: var(--text-primary);
 }
+/* TooltipAnimatedContent: the dropdown menu's box and row, sized to its one line. */
+.tooltip__menu.dropdown-menu__content {
+  min-width: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}

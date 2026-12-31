@@ -91,6 +91,7 @@ describe('Password reset - delivery + reset round trip', () => {
       findStaleViewerAccounts: jest.fn(),
       updatePackStationLabel: jest.fn(),
       touchLastActive: jest.fn(),
+      updatePackSalesSpaces: jest.fn(),
     };
     userRepo.findByEmail.mockImplementation((email: string) =>
       Promise.resolve(email === user.email ? user : null),

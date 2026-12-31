@@ -424,7 +424,7 @@ export function PriceChangesQueue(): ReactElement {
       description={counts && counts.total > 0 ? plural(counts.total, copy.waiting) : undefined}
       actions={<div className="prices-top">{actions}</div>}
     >
-      <div className="prices" data-picking={picking || undefined}>
+      <div className="prices" data-tour="price-changes" data-picking={picking || undefined}>
         <ActiveFilterChips chips={chips} onClearAll={clearFilters} clearAllLabel={copy.filters.clear} />
 
         {query.isPending ? (

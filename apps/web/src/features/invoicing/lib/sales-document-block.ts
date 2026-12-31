@@ -138,8 +138,8 @@ export function resolveSalesDocumentBlockCopy(
     // ADR-093: whose account and whose issuer it is. Said once, in the shared
     // reason copy, because it does not depend on the kind of document.
     if (
-      order.salesDocumentUnresolvedReason === 'issuer-of-another-firm' ||
-      order.salesDocumentUnresolvedReason === 'source-without-firm'
+      order.salesDocumentUnresolvedReason === 'issuer-of-another-sales-space' ||
+      order.salesDocumentUnresolvedReason === 'source-without-sales-space'
     ) {
       const words =
         getMessages('sales-documents').unresolvedReasons[order.salesDocumentUnresolvedReason];

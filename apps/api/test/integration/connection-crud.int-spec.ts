@@ -50,7 +50,9 @@ describe('Connection CRUD Integration', () => {
       expect(response.body.platformType).toBe('prestashop');
       expect(response.body.name).toBe('My PrestaShop Store');
       expect(response.body.status).toBe('active');
-      expect(response.body.config).toEqual(dto.config);
+      // A shop is not marked "one shop": its own orders go on to every other shop (ADR-093).
+      const config = dto.config;
+      expect(response.body.config).toEqual(config);
       expect(response.body.createdAt).toBeDefined();
       expect(response.body.updatedAt).toBeDefined();
 
@@ -60,7 +62,7 @@ describe('Connection CRUD Integration', () => {
       expect(connection?.platformType).toBe('prestashop');
       expect(connection?.name).toBe('My PrestaShop Store');
       expect(connection?.status).toBe('active');
-      expect(connection?.config).toEqual(dto.config);
+      expect(connection?.config).toEqual(config);
       expect(connection?.credentialsRef).toBe(dto.credentialsRef);
       expect(connection?.adapterKey).toBe(dto.adapterKey);
     });

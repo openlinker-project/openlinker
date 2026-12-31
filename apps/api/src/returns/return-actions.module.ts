@@ -17,7 +17,7 @@
  *
  * @module apps/api/src/returns
  */
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import { OrdersModule } from '@openlinker/core/orders';
 import { ProductsModule } from '@openlinker/core/products';
@@ -33,7 +33,7 @@ import { ReturnPhotosController } from './http/return-photos.controller';
 
 @Module({
   imports: [
-    FirmsModule,
+    SalesSpacesModule,
     ReturnsModule,
     // #2376: the refund route writes the linked `RefundRecord` itself, through
     // `IOrderRefundService` — that is the #2100 report-don't-persist seam, and

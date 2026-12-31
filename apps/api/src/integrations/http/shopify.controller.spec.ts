@@ -118,14 +118,14 @@ describe('ShopifyController', () => {
         storeDomain: 'https://My-Shop.myshopify.com/',
         clientId: 'id',
         clientSecret: SECRET,
-        firmId: 'f-1',
+        salesSpaceId: 'f-1',
         setupItemId: 'i-1',
         redirectUri: STATE_DATA.redirectUri,
         locationId: '123',
       });
 
       expect(oauth.generateAuthorizationUrl).toHaveBeenCalledWith(
-        expect.objectContaining({ firmId: 'f-1', setupItemId: 'i-1',
+        expect.objectContaining({ salesSpaceId: 'f-1', setupItemId: 'i-1',
           adapterKey: 'shopify.admin.v1',
           platformType: 'shopify',
           connectionName: `Shopify ${STORE}`,

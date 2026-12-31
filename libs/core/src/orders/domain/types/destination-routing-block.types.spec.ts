@@ -33,8 +33,8 @@ describe('destination-routing block vocabulary', () => {
           'routed-to-source-only',
           'no-active-destination',
           'chosen-shop-unavailable',
-          'chosen-shop-other-firm',
-          'source-without-firm',
+          'chosen-shop-other-sales-space',
+          'source-without-sales-space',
         ].sort()
       );
     });
