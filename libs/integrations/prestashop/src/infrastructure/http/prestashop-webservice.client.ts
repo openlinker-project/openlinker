@@ -63,6 +63,7 @@ import {
  */
 const IRREGULAR_RESOURCE_SINGULARS: Readonly<Record<string, string>> = {
   addresses: 'address',
+  categories: 'category',
   order_histories: 'order_history',
 };
 

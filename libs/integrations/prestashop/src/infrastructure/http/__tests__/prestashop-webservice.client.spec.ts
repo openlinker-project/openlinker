@@ -632,6 +632,25 @@ describe('PrestashopWebserviceClient', () => {
       expect(lastUrl()).toBe('https://shop.example.com/api/order_histories');
       expect(lastUrl()).not.toContain('sendmail');
     });
+
+    it('should singularize categories to category in createResource envelope and unwrap response (#4804)', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () =>
+          Promise.resolve(JSON.stringify({ prestashop: { category: { id: '42', name: 'Shoes' } } })),
+      });
+
+      const created = await client.createResource<{ id: string; name: string }>('categories', {
+        name: 'Shoes',
+      });
+
+      expect(created).toEqual({ id: '42', name: 'Shoes' });
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment -- test mock: dynamic spy
+      const init = (global.fetch as jest.Mock).mock.calls[0][1] as RequestInit;
+      expect(init.body as string).toContain('<category>');
+    });
   });
 
   describe('retry logic', () => {
