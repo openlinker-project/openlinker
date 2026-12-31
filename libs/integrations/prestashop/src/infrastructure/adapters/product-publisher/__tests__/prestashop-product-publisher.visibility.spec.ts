@@ -147,4 +147,9 @@ describe('PrestashopProductPublisherAdapter - setShopProductVisibility', () => {
       adapter.setShopProductVisibility({ externalProductId: '100', visible: false }),
     ).rejects.toBe(failure);
   });
+
+  it('should name the product a combination listing belongs to, and a product as its own (#4774)', () => {
+    expect(adapter.shopProductOfListing('69:62')).toBe('69');
+    expect(adapter.shopProductOfListing('71')).toBe('71');
+  });
 });

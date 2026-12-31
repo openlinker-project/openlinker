@@ -483,6 +483,114 @@ describe('StaleOfferPauseService', () => {
       expect(result.shopProductsHidden).toBe(1);
     });
 
+    it('should hide every variant listing when each variant is a shop product of its own (#4774)', async () => {
+      // Variants published as separate shop products leave no parent mapping:
+      // each listing is a product, and hiding one leaves the others on sale.
+      const adapter = { setShopProductVisibility: jest.fn().mockResolvedValue(undefined) };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+      mockMappings({
+        'ShopProduct:ol_variant_a': [shopMapping('shop-1', 'V1')],
+        'ShopProduct:ol_variant_b': [shopMapping('shop-1', 'V2')],
+      });
+
+      const result = await service.pauseOffersForVariants({
+        variantIds: ['ol_variant_a', 'ol_variant_b'],
+        correlationId: 'corr-1',
+      });
+
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledTimes(2);
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledWith({
+        externalProductId: 'V1',
+        visible: false,
+      });
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledWith({
+        externalProductId: 'V2',
+        visible: false,
+      });
+      expect(holds.recordActive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          externalId: 'V2',
+          internalVariantId: 'ol_variant_b',
+          method: 'unpublished',
+          outcome: 'applied',
+        })
+      );
+      expect(result.shopProductsHidden).toBe(2);
+      expect(jobQueue.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('should hide a separate variant product next to the grouped parent when the shop names the product of a listing (#4774)', async () => {
+      // A PrestaShop product with a choice keeps a variant that was a product of
+      // its own before #4728: listing '69:62' is a combination of the parent 69,
+      // listing '71' is a separate product.
+      const adapter = {
+        setShopProductVisibility: jest.fn().mockResolvedValue(undefined),
+        shopProductOfListing: (externalListingId: string): string =>
+          externalListingId.split(':')[0],
+      };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+      mockMappings({
+        'ShopProduct:ol_product_a': [shopMapping('shop-1', '69')],
+        'ShopProduct:ol_variant_a': [shopMapping('shop-1', '69:62')],
+        'ShopProduct:ol_variant_b': [shopMapping('shop-1', '71')],
+      });
+
+      const result = await service.pauseOffersForVariants({
+        variantIds: ['ol_variant_a', 'ol_variant_b'],
+        correlationId: 'corr-1',
+      });
+
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledTimes(2);
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledWith({
+        externalProductId: '69',
+        visible: false,
+      });
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledWith({
+        externalProductId: '71',
+        visible: false,
+      });
+      expect(holds.recordActive).toHaveBeenCalledWith(
+        expect.objectContaining({ externalId: '69', internalVariantId: null, outcome: 'applied' })
+      );
+      expect(holds.recordActive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          externalId: '71',
+          internalVariantId: 'ol_variant_b',
+          outcome: 'applied',
+        })
+      );
+      expect(result.shopProductsHidden).toBe(2);
+    });
+
+    it('should hide a separate variant product left on sale when the parent is already hidden (#4774)', async () => {
+      // A product deleted before the fix: its parent was hidden, the separate
+      // variant product was not. The sweep finishes the job.
+      const adapter = {
+        setShopProductVisibility: jest.fn().mockResolvedValue(undefined),
+        shopProductOfListing: (externalListingId: string): string =>
+          externalListingId.split(':')[0],
+      };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+      holds.findActiveByListings.mockResolvedValue([appliedHold('69')]);
+      mockMappings({
+        'ShopProduct:ol_product_a': [shopMapping('shop-1', '69')],
+        'ShopProduct:ol_variant_a': [shopMapping('shop-1', '69:62')],
+        'ShopProduct:ol_variant_b': [shopMapping('shop-1', '71')],
+      });
+
+      const result = await service.pauseOffersForVariants({
+        variantIds: ['ol_variant_a', 'ol_variant_b'],
+        correlationId: 'corr-1',
+      });
+
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledTimes(1);
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledWith({
+        externalProductId: '71',
+        visible: false,
+      });
+      expect(result.shopProductsHidden).toBe(1);
+    });
+
     it('should record a failed hold and not throw when the visibility write throws', async () => {
       const adapter = {
         setShopProductVisibility: jest.fn().mockRejectedValue(new Error('shop 503')),
@@ -562,7 +670,9 @@ describe('StaleOfferPauseService', () => {
       expect(holds.findActiveByListings).toHaveBeenCalledWith([
         { connectionId: 'shop-1', entityType: 'ShopProduct', externalId: 'P100' },
       ]);
-      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+      // The adapter is read once, to learn which shop products the listings
+      // belong to (#4774); nothing is written through it.
+      expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
       expect(adapter.setShopProductVisibility).not.toHaveBeenCalled();
       expect(jobQueue.enqueue).not.toHaveBeenCalled();
       expect(holds.recordActive).not.toHaveBeenCalled();
@@ -758,6 +868,25 @@ describe('StaleOfferPauseService', () => {
         expect.objectContaining({ connectionId: 'shop-1', externalId: 'P100' })
       );
       expect(result.shopProductsHidden).toBe(1);
+    });
+
+    it('should resolve the shop adapter once per connection when sweeping several products', async () => {
+      productsService.getVariantsByProductId.mockImplementation((productId: string) =>
+        Promise.resolve([makeVariant({ id: `${productId}_v`, productId })])
+      );
+      shopMappings.findStaleMappedProductIds.mockResolvedValueOnce(['ol_product_a', 'ol_product_b']);
+      const adapter = { setShopProductVisibility: jest.fn().mockResolvedValue(undefined) };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+      mockMappings({
+        'ShopProduct:ol_product_a_v': [shopMapping('shop-1', 'V1')],
+        'ShopProduct:ol_product_b_v': [shopMapping('shop-1', 'V2')],
+      });
+
+      const result = await service.sweepConnection('shop-1', { limit: 50 });
+
+      expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
+      expect(adapter.setShopProductVisibility).toHaveBeenCalledTimes(2);
+      expect(result.shopProductsHidden).toBe(2);
     });
   });
 });
