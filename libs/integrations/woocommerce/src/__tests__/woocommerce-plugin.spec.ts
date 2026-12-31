@@ -289,6 +289,7 @@ describe('woocommerce order sync start declarations (#4265)', () => {
   // check-order-source-start-declarations.mjs ties them to the adapter's methods.
   it('should declare the start modes and window import exactly as the adapter supports them', () => {
     expect(woocommerceAdapterManifest.orderSyncStartModes).toEqual(['now', 'from', 'all']);
+    expect(woocommerceAdapterManifest.refundObservationDefault).toBe('off');
     expect(woocommerceAdapterManifest.orderWindowImport).toBeUndefined();
   });
 });

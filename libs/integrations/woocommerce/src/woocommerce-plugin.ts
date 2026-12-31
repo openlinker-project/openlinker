@@ -101,6 +101,8 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
   ],
   // WooCommerce filters orders by modified-after, so a start date is honourable (OrderFeedDateBootstrap, #4228).
   orderSyncStartModes: ['now', 'from', 'all'],
+  // The order source reads refunds (RefundSourceReader); the read costs a call per paid-order sync, so it is opt-in (#4767).
+  refundObservationDefault: 'off',
   displayName: 'WooCommerce REST API v3',
   version: '1.0.0',
   isDefault: true,
