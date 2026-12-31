@@ -2,7 +2,7 @@ name: Publish images
 
 # Builds the `app` and `web` images of a release, checks them, publishes them to
 # GHCR and signs them (#1497). OFF until the repository variable PUBLISH_IMAGES
-# is `true`; until then check-images.yml checks a release tag.
+# is `true`.
 # cd.yml (demo deploys) is independent and does not use these images.
 # How to switch it on, and what to do about a CVE: RELEASING.md § Published images.
 # Do not rename this file: its path is part of the image signature.

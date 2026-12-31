@@ -786,7 +786,7 @@ jobs:
       - name: Check the production compose file
         run: bash scripts/check-prod-compose.sh
       # DOCKER_BUILDKIT=0: both Dockerfiles must build without buildx, which not
-      # every server has. check-images.yml builds them with buildx.
+      # every server has.
       - name: Build base stage (API/worker image)
         env:
           DOCKER_BUILDKIT: '0'
