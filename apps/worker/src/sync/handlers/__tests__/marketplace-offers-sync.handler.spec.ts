@@ -101,6 +101,15 @@ describe('MarketplaceOffersSyncHandler', () => {
     );
   });
 
+  it('should give the same page of two scans different job keys when the cursor names the scan', async () => {
+    for (const nextCursor of ['s1:30', 's2:30']) {
+      offerMappingSync.sync.mockResolvedValueOnce({ scanned: 30, linked: 0, skipped: 30, nextCursor });
+      await handler.execute(createJob({ schemaVersion: 1, limit: 30, cursor: null }));
+    }
+    const keys = jobEnqueue.enqueueJob.mock.calls.map(([request]) => request.idempotencyKey);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it('does not enqueue follow-up job when nextCursor is null', async () => {
     const job = createJob({ schemaVersion: 1, limit: 50 });
 

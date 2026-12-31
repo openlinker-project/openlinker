@@ -137,7 +137,7 @@ implements `OfferCreator`, `OfferLister`, `OfferFieldUpdater`, `OfferStatusReade
 `CatalogProductReader`, `CategoryBrowser`, `CategoryParametersReader`,
 `EanCategoryMatcher` and `TaxonomyIdentityProvider`. WooCommerce and Shopify
 carry only the base `updateOfferQuantity` (stock write-back to products they
-published).
+published). InPost Von Halsky implements `OfferLister` beside the base method.
 
 ### `ShopProductManagerPort` (listings) - 7
 

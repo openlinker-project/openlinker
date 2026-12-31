@@ -123,6 +123,40 @@ describe('OfferMappingSyncService', () => {
     expect(identifierMapping.getOrCreateExactMapping).toHaveBeenCalledTimes(2);
   });
 
+  it('links by EAN, and does not link an EAN that two variants share', async () => {
+    marketplace.listOffers.mockResolvedValue({
+      items: [
+        { offerId: 'offer-1', externalRef: 'unknown-ref', ean: '5904959447006' },
+        { offerId: 'offer-2', externalRef: null, ean: '5901234123457' },
+      ],
+      nextCursor: null,
+    });
+    productsService.getVariantsBySkus.mockResolvedValue([]);
+    productsService.getVariantsByBarcodes.mockImplementation((_connectionId, _values, kind) =>
+      Promise.resolve(
+        kind === 'ean'
+          ? [
+              makeVariant({ id: 'variant-1', ean: '5904959447006' }),
+              makeVariant({ id: 'variant-2', ean: '5901234123457' }),
+              makeVariant({ id: 'variant-3', ean: '5901234123457' }),
+            ]
+          : []
+      )
+    );
+
+    const result = await service.sync('connection-1', { limit: 30, cursor: null });
+
+    expect(result).toMatchObject({ scanned: 2, linked: 1, skipped: 1 });
+    expect(identifierMapping.getOrCreateExactMapping).toHaveBeenCalledTimes(1);
+    expect(identifierMapping.getOrCreateExactMapping).toHaveBeenCalledWith(
+      'Offer',
+      'offer-1',
+      'variant-1',
+      'connection-1',
+      expect.anything()
+    );
+  });
+
   it('skips conflicting mappings and continues', async () => {
     (marketplace.listOffers as jest.Mock).mockResolvedValue({
       items: [{ offerId: 'offer-1', externalRef: 'SKU-1' }],
