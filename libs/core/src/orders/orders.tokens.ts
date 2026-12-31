@@ -32,6 +32,7 @@ export const ORDER_FX_RESTATEMENT_SERVICE_TOKEN = Symbol('IOrderFxRestatementSer
 export const ORDER_FX_READ_SERVICE_TOKEN = Symbol('IOrderFxReadService');
 // Refund record capture (#2036).
 export const ORDER_REFUND_RECORD_REPOSITORY_TOKEN = Symbol('RefundRecordRepositoryPort');
+export const ORDER_PARCEL_CONTEXT_SERVICE_TOKEN = Symbol('IOrderParcelContextService');
 export const ORDER_REFUND_SERVICE_TOKEN = Symbol('IOrderRefundService');
 export const ORDER_REFUND_OBSERVATION_SERVICE_TOKEN = Symbol('IOrderRefundObservationService');
 /** Starts an order sync for an order that the source refunded (#4695). */

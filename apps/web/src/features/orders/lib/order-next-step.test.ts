@@ -45,7 +45,11 @@ describe('deriveOrderNextStep', () => {
   });
   it('should list every problem in priority order', () => {
     const issues = deriveOrderIssues({ ...quiet, failedDestinationCount: 1, activeHoldLabel: 'Fraud check', shipByOverdue: true, fulfillment: 'not-shipped' });
-    expect(issues.map((i) => i.kind)).toEqual(['failed-destinations', 'on-hold', 'ship-by-overdue', 'ready-to-ship']);
+    expect(issues.map((i) => i.kind)).toEqual(['failed-destinations', 'on-hold', 'ship-by-overdue']);
+  });
+  it('should not say ready to ship while the order is on hold (#4286)', () => {
+    const issues = deriveOrderIssues({ ...quiet, activeHoldLabel: 'Fraud check', fulfillment: 'not-shipped' });
+    expect(issues.map((i) => i.kind)).toEqual(['on-hold']);
   });
   it('should not say ready to ship for an order that cannot ship yet', () => {
     const base = { ...quiet, fulfillment: 'not-shipped' as const };

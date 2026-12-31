@@ -200,8 +200,6 @@ export interface PlatformTile {
   /** Two or three letters on the platform's mark. */
   code: string;
   place: PlatformPlace;
-  /** Whether several of them are counted as shops or as accounts. */
-  counts: 'shops' | 'accounts';
   /** Where it stands among the platforms of the same place. */
   order?: number;
   /**

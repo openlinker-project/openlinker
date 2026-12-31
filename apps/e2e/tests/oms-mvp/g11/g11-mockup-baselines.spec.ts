@@ -307,16 +307,9 @@ test.describe('G11 live parity with the mockup states @g11', () => {
       'cost-worklist-tab-all',
       'cost-worklist-tab-has-cost',
       'cost-worklist-search',
-      'cost-worklist-channel',
       `cost-worklist-row-${slugOf(a2!.sku)}`,
-      `cost-worklist-add-${slugOf(a2!.sku)}`,
-      `cost-worklist-select-${slugOf(a2!.sku)}`,
-    ]);
-    await page.getByTestId(`cost-worklist-add-${slugOf(a2!.sku)}`).click();
-    await expectLive(page, 'worklist (entry)', [
       `cost-worklist-input-${slugOf(a2!.sku)}`,
-      `cost-worklist-currency-${slugOf(a2!.sku)}`,
-      `cost-worklist-save-${slugOf(a2!.sku)}`,
+      `cost-worklist-select-${slugOf(a2!.sku)}`,
     ]);
     await shoot(page, 'm30-worklist');
   });
@@ -339,7 +332,6 @@ test.describe('G11 live parity with the mockup states @g11', () => {
     await expect(list.bulkBar).toBeVisible();
     await list.openBulk();
     await list.fillBulk('abc');
-    await list.saveBulk();
     await expect(list.bulkError).toBeVisible();
     await expectLive(page, 'bulk', [
       'cost-worklist-bulk-bar',
@@ -347,7 +339,6 @@ test.describe('G11 live parity with the mockup states @g11', () => {
       'cost-bulk-dialog',
       'cost-bulk-input',
       'cost-bulk-currency',
-      'cost-bulk-preview',
       'cost-bulk-save',
       'cost-bulk-cancel',
       'cost-bulk-error',

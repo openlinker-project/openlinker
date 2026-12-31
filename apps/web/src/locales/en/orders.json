@@ -149,9 +149,23 @@
       "one": "{n} over the {cap} per source limit",
       "other": "{n} over the {cap} per source limit"
     },
-    "dispatchHintShipped": {
-      "one": "{n} already shipped",
-      "other": "{n} already shipped"
+    "leftOut": {
+      "cancelled": {
+        "one": "{n} cancelled",
+        "other": "{n} cancelled"
+      },
+      "hasLabel": {
+        "one": "{n} already has a label",
+        "other": "{n} already have a label"
+      },
+      "held": {
+        "one": "{n} on hold",
+        "other": "{n} on hold"
+      },
+      "shipped": {
+        "one": "{n} already shipped",
+        "other": "{n} already shipped"
+      }
     },
     "read": {
       "cancel": "Cancel",
@@ -216,7 +230,7 @@
     "sendToPacking": {
       "cancel": "Back",
       "close": "Close",
-      "description": "The warehouse for each is chosen the same way as for new orders. Orders already waiting for packing, already shipped, or packed in the shop's own panel are skipped.",
+      "description": "The warehouse for each is chosen the same way as for new orders. Orders already waiting for packing, with a label, already shipped, on hold, or packed in the shop's own panel are skipped.",
       "details": {
         "alreadyRouted": "Nothing changed",
         "mirrored-before-routing": "It is already in your shop",
@@ -224,6 +238,9 @@
         "not-sent": "Not sent: the request stopped before this order. Try again.",
         "notFound": "Order not found",
         "order-cancelled": "Cancelled",
+        "order-has-label": "Already has a label",
+        "order-held": "On hold",
+        "order-in-fraud-review": "Held for a fraud review",
         "order-not-ready": "Waiting for its products to be matched",
         "order-shipped": "Already shipped",
         "own-shop-order": "You pack it in the shop's own panel",
@@ -232,7 +249,8 @@
         "source-fulfilled": "The sales channel ships it",
         "unknownReason": "Not sent to packing"
       },
-      "nothingToDo": "Every selected order has already shipped. There is nothing to pack.",
+      "leftOut": "Skipped: {reasons}.",
+      "nothingToDo": "None of the selected orders needs packing now.",
       "requestError": "Could not send the orders. Try again.",
       "resultTitle": {
         "one": "Sent {sent} of {n} order",
@@ -246,7 +264,6 @@
         "skipped": "Skipped",
         "waitingForStock": "Waiting for stock"
       },
-      "shippedSkipped": "Skipped because they already shipped: {n}.",
       "submit": {
         "one": "Send {n} order",
         "other": "Send {n} orders"
@@ -556,9 +573,9 @@
         "hint": "This account works without a shop, so the order is not copied anywhere.",
         "label": "No shop"
       },
-      "chosen-shop-other-firm": {
-        "hint": "The shop chosen for this account belongs to another company. Choose a shop of the same company in Connections.",
-        "label": "Shop of another company"
+      "chosen-shop-other-sales-space": {
+        "hint": "The shop chosen for this connection belongs to another sales space. Choose a shop from the same space in Connections.",
+        "label": "Shop from another space"
       },
       "chosen-shop-unavailable": {
         "hint": "The shop chosen for this account is turned off or needs fixing. The order will reach it by itself once it works again.",
@@ -592,9 +609,9 @@
         "hint": "Fulfilment routing named only the channel this order came from, so there was no destination to send it to. Check the routing rules for this connection.",
         "label": "Routed back to its own channel"
       },
-      "source-without-firm": {
-        "hint": "Nobody knows which company this account belongs to, so the order is waiting. Assign the account to a company in Connections.",
-        "label": "Account without a company"
+      "source-without-sales-space": {
+        "hint": "The connection this order came from is not in any sales space, so the order is waiting. Assign the connection in Connections.",
+        "label": "Connection without a space"
       }
     }
   },
@@ -859,13 +876,10 @@
   "handledInOpenLinker": {
     "assignedUnknown": "Assigned",
     "channelDestination": "OpenLinker",
-    "offerStockHint": "This connection has no catalogue. The order goes to packing as if the goods were in stock.",
-    "offerStockLabel": "Stock from offer",
     "severalPackers": "Several packers",
     "syncHint": "Handled in OpenLinker",
     "syncLabel": "In OpenLinker",
     "unassigned": "Unassigned",
-    "waitingOnFact": "Waiting on",
     "waitingReasons": {
       "routing-awaiting-payment": {
         "fact": "Payment",
@@ -937,6 +951,7 @@
       "submitting": "Putting on hold...",
       "title": "Put this order on hold"
     },
+    "placedByBlocklist": "buyer blocklist",
     "reasons": {
       "address-invalid": {
         "hint": "The delivery address failed validation, so this order cannot be shipped.",
@@ -1017,7 +1032,6 @@
     }
   },
   "lifecyclePhase": {
-    "attribution": "reported by the sales channel",
     "labels": {
       "amending": "Change pending",
       "blocked": "Blocked",
@@ -1028,17 +1042,6 @@
       "in_transit": "With carrier",
       "ready": "Ready",
       "vendor_authoritative": "Channel status"
-    },
-    "waitingOn": {
-      "amending": "A requested change is waiting for the channel to confirm.",
-      "blocked": "Waiting on OpenLinker - the order cannot be matched yet.",
-      "cancelled": "This order was cancelled.",
-      "delivered": "Delivered - nothing outstanding.",
-      "fulfillment_failed": "Dispatch failed - the shipment needs attention.",
-      "held": "On hold - someone paused it; release it to continue.",
-      "in_transit": "With the carrier, waiting on delivery.",
-      "ready": "Ready - waiting to be dispatched.",
-      "vendor_authoritative": "The sales channel reports this order's status."
     }
   },
   "listColumns": {
@@ -1050,13 +1053,12 @@
   },
   "listFilters": {
     "allFiltersTitle": "All filters",
-    "allFirms": "All companies",
+    "allSalesSpaces": "All spaces",
     "allSources": "All sources",
-    "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
+    "anyOrderStatus": "Any status",
     "anyPacking": "Any packing",
     "anyPayment": "Any payment",
-    "anyPhase": "Any stage",
     "anySla": "Any",
     "anyStatus": "All orders",
     "atRisk": {
@@ -1165,7 +1167,6 @@
       "createdTo": "until {date}",
       "due": "Due",
       "dueValue": "≤ 24h or overdue",
-      "firm": "Company",
       "fulfilment": "Fulfilment",
       "health": "Status",
       "hidden": "Visibility",
@@ -1181,6 +1182,7 @@
       "return": "Return",
       "routing": "Routing",
       "salesDocs": "Sales documents",
+      "salesSpace": "Space",
       "search": "Search",
       "searchValue": "“{query}”",
       "shipBy": "Ship-by",
@@ -1190,7 +1192,7 @@
       "stopped": "Stopped",
       "tag": "Tag",
       "taxRate": "Tax rate",
-      "unknownFirm": "Unknown company",
+      "unknownSalesSpace": "Unknown space",
       "unknownSource": "Unknown source",
       "unknownTag": "Unknown tag",
       "waiting": "OpenLinker",
@@ -1205,11 +1207,10 @@
       "createdFromAria": "Created from",
       "createdTo": "To",
       "createdToAria": "Created to",
-      "firm": "Company",
-      "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
       "payment": "Payment",
+      "salesSpace": "Space",
       "shipBy": "Ship-by",
       "source": "Source"
     },
@@ -1223,16 +1224,17 @@
     "groups": {
       "exceptions": "Exceptions",
       "gifts": "Gifts",
-      "phase": "Stage",
+      "holds": "On hold",
       "shipment": "Shipment",
       "source": "Source & dates",
+      "status": "Status",
       "tags": "Tags"
     },
     "healthLabels": {
-      "awaiting_dispatch": "Awaiting dispatch",
-      "awaiting_mapping": "Awaiting mapping",
-      "needs_attention": "Needs attention",
-      "source_deleted": "Source deleted",
+      "awaiting_dispatch": "No copy in the shop",
+      "awaiting_mapping": "Problem: no product",
+      "needs_attention": "Problem: not in the shop",
+      "source_deleted": "Problem: deleted product",
       "synced": "Synced"
     },
     "moreFilters": "Filters",
@@ -1293,6 +1295,7 @@
       "placeholderWithPii": "Search by order number, buyer, email, SKU, tracking number or OpenLinker ID…"
     },
     "sectionAny": "Any",
+    "sectionAnyStatus": "Any",
     "sectionNone": "None",
     "showOrders": {
       "one": "Show {n} order",
@@ -1328,7 +1331,7 @@
       "noneYet": "No tags yet."
     },
     "views": {
-      "blocked": "Blocked",
+      "blocked": "Problem: product",
       "buyerNote": "With a buyer note",
       "late": "Late to ship",
       "openReturn": "With an open return",
@@ -1462,26 +1465,8 @@
       "unsorted": "{label}, sort"
     },
     "sourceFallback": "Source",
-    "statusWord": {
-      "detailsTitle": "Status details",
-      "inProgress": "In progress",
-      "phases": {
-        "amending": "Changing",
-        "blocked": "Blocked",
-        "cancelled": "Cancelled",
-        "delivered": "Delivered",
-        "fulfillment_failed": "Failed",
-        "held": "On hold",
-        "in_transit": "Shipped",
-        "ready": "Ready",
-        "vendor_authoritative": "External"
-      },
-      "retryHint": "Sends the order to the shop again. If the cause has not changed, the error comes back.",
-      "triggerAria": "Status: {label}. Show details"
-    },
     "syncNow": {
       "action": "Sync now",
-      "menuLabel": "Fetch orders from",
       "noPermission": "You do not have permission to start a sync."
     },
     "tableCaption": "Orders",
@@ -1777,15 +1762,6 @@
       "readyToShip": "Ready to ship",
       "shipByOverdue": "The ship-by date has passed",
       "shipmentFailed": "The shipment failed",
-      "short": {
-        "document-blocked": "Document needs attention",
-        "failed-destinations": "Destination failed",
-        "on-hold": "On hold",
-        "products-unmatched": "Product not matched",
-        "ready-to-ship": "Ready to ship",
-        "ship-by-overdue": "Past ship-by date",
-        "shipment-failed": "Shipment failed"
-      },
       "showAll": "Show all"
     },
     "notApplicableChip": {
@@ -2292,6 +2268,7 @@
       "internalOrderId": "Order ID",
       "itemCount": "Items",
       "orderNumber": "Order #",
+      "orderStatus": "Status",
       "packed": "Packed",
       "placedAt": "Placed",
       "recordStatus": "Record status",
@@ -2436,11 +2413,7 @@
       "unavailable": "Not tracked"
     },
     "levels": {
-      "attention": "Needs attention",
-      "healthy": "Synced",
-      "noDestinations": "No destinations",
-      "notApplicable": "Not applicable",
-      "pending": "In progress"
+      "noDestinations": "No destinations"
     },
     "sla": {
       "at_risk": "At risk",
@@ -2464,6 +2437,7 @@
       "product": "Product",
       "qty": "Qty",
       "taxRate": "Tax rate",
+      "taxRateShort": "Tax",
       "total": "Total",
       "unitPrice": "Unit price"
     },
@@ -2679,6 +2653,7 @@
       "replacedBy": "Replaced by {number}",
       "replacedByNotCancelled": "Replaced by {number} · not cancelled at the carrier",
       "replacement": "Replacement for {number}",
+      "returnLabel": "Return label",
       "secondParcel": "Second parcel · number kept in OpenLinker only"
     },
     "loadError": {
@@ -2980,7 +2955,6 @@
     },
     "more": "More on the order page",
     "next": {
-      "attention": "Something stops this order. Open it to see what.",
       "cancelled": {
         "text": "Nothing to ship.",
         "title": "Cancelled"
@@ -2988,28 +2962,6 @@
       "delivered": {
         "text": "Nothing left to do.",
         "title": "Delivered"
-      },
-      "dispatched": {
-        "text": "On its way to the buyer.",
-        "title": "Shipped"
-      },
-      "packed": {
-        "text": "Hand the parcel to the carrier.",
-        "textBy": "Hand the parcel to the carrier by {date}.",
-        "title": "Packed"
-      },
-      "shop": {
-        "text": "OpenLinker only follows this order.",
-        "title": "Packed by the destination shop"
-      },
-      "toPack": {
-        "text": "Pack it and get a label.",
-        "textBy": "Pack it and ship it by {date}.",
-        "title": "To pack"
-      },
-      "unpaid": {
-        "text": "The buyer hasn't paid yet. Don't ship; once paid it moves to packing.",
-        "title": "Waiting for payment"
       }
     },
     "openOrder": "Open order",
@@ -3426,15 +3378,6 @@
       "inTransit": "In transit",
       "labelReady": "Label ready"
     }
-  },
-  "shipmentPopover": {
-    "generateLabel": "Generate label",
-    "notPacked": "Not packed yet",
-    "packing": "Packing",
-    "shipBy": "Ship by",
-    "showShipment": "Show shipment",
-    "spoken": "Shipment: {carrier}",
-    "state": "State"
   },
   "shipmentTrackingLink": {
     "track": "Track shipment (opens in new tab)",

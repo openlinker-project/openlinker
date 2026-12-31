@@ -126,6 +126,8 @@ function resolveRail(
 ): SalesDocumentCardRail | null {
   if (input.kind !== 'invoice' || !input.ksefTracked || RAILLESS.has(stage)) return null;
   const at = stage === 'issuing' ? 0 : stage === 'waiting' || stage === 'ksefRejected' ? 1 : 3;
+  // Issued, but the provider never sent it to KSeF: the last step would read as accepted (#4702).
+  if (at === 3 && input.regulatoryStatus === 'not-applicable') return null;
   return {
     steps: KsefRailStepValues,
     at,
@@ -278,7 +280,8 @@ function panelActions(
       );
     }
     if (platform === 'ksef') out.push(act('downloadXml', 'default', true));
-    if (input.ksefTracked && stage === 'issued') out.push(act('downloadUpo', 'default', true));
+    if (input.ksefTracked && input.regulatoryStatus !== 'not-applicable' && stage === 'issued')
+      out.push(act('downloadUpo', 'default', true));
     if (input.kind === 'invoice') out.push(act('issueCorrection', 'default', true));
   } else if (stage === 'link') {
     out.push(act('openOnline', 'primary'), act('email'));

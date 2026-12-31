@@ -34,6 +34,10 @@ export interface ProductsFilterBarProps {
   searchInput: string;
   onSearchChange: (value: string) => void;
 
+  salesSpaces: readonly { id: string; name: string }[];
+  salesSpaceId: string | undefined;
+  onSalesSpaceChange: (id: string | null) => void;
+
   sources: readonly { id: string; name: string }[];
   sourceConnectionId: string | undefined;
   onSourceChange: (id: string | null) => void;
@@ -82,6 +86,9 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   const {
     searchInput,
     onSearchChange,
+    salesSpaces,
+    salesSpaceId,
+    onSalesSpaceChange,
     sources,
     sourceConnectionId,
     onSourceChange,
@@ -129,6 +136,8 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   }, []);
 
   const sourceName = (id: string): string => sources.find((s) => s.id === id)?.name ?? id;
+  const salesSpaceName = (id: string): string =>
+    salesSpaces.find((f) => f.id === id)?.name ?? COPY.unknownSalesSpace;
   const gapName = (value: string): string =>
     value === allGapsValue
       ? COPY.pills.anyMarketplace
@@ -146,6 +155,10 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
   if (stock) {
     const text = page.filters.stockChips[stock];
     chips.push({ key: 'stock', label: COPY.groups.stock, value: text, valueText: text, onRemove: () => { onStockChange(null); } });
+  }
+  if (salesSpaceId) {
+    const text = salesSpaceName(salesSpaceId);
+    chips.push({ key: 'sales-space', label: COPY.pills.salesSpace, value: text, valueText: text, onRemove: () => { onSalesSpaceChange(null); } });
   }
   if (sourceConnectionId) {
     const text = sourceName(sourceConnectionId);
@@ -169,7 +182,7 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
     });
   }
   // Every filter the panel holds counts on its button; search has its own box.
-  const filtersCount = [stock, sourceConnectionId, unlistedOn, taxValue, hideStale].filter(Boolean).length;
+  const filtersCount = [stock, salesSpaceId, sourceConnectionId, unlistedOn, taxValue, hideStale].filter(Boolean).length;
 
   const summary = (value: string | null, none: string = COPY.sectionAny): { text: string; active: boolean } =>
     value ? { text: value, active: true } : { text: none, active: false };
@@ -204,6 +217,31 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
         </FilterChecks>
       ),
     },
+    ...(salesSpaces.length > 1 || salesSpaceId
+      ? [
+          {
+            id: 'sales-space',
+            title: COPY.groups.salesSpace,
+            summary: summary(salesSpaceId ? salesSpaceName(salesSpaceId) : null),
+            body: (
+              <SearchableSelect
+                aria-label={COPY.groups.salesSpace}
+                value={salesSpaceId ?? ''}
+                onChange={(e) => {
+                  onSalesSpaceChange(e.target.value || null);
+                }}
+              >
+                <option value="">{COPY.allSalesSpaces}</option>
+                {salesSpaces.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </SearchableSelect>
+            ),
+          },
+        ]
+      : []),
     {
       id: 'source',
       title: COPY.groups.source,

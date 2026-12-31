@@ -61,7 +61,7 @@
  *
  * @module libs/core/src/returns
  */
-import { FirmsModule } from '@openlinker/core/firms';
+import { SalesSpacesModule } from '@openlinker/core/sales-spaces';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
@@ -124,7 +124,7 @@ import { AutomationModule } from '@openlinker/core/automation';
       ReturnGiftDecisionOrmEntity,
       ReturnLinePhotoOrmEntity,
     ]),
-    FirmsModule, // connections of another firm are out of reach (ADR-093)
+    SalesSpacesModule, // connections of another sales space are out of reach (ADR-093)
     // #2328 order attribution: `IIdentifierMappingService.getInternalId`.
     // Acyclic — IdentifierMappingModule does not import ReturnsModule.
     IdentifierMappingModule,

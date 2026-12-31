@@ -39,6 +39,7 @@ function makeMocks() {
     findStaleViewerAccounts: jest.fn(),
     updatePackStationLabel: jest.fn(),
     touchLastActive: jest.fn(),
+    updatePackSalesSpaces: jest.fn(),
   };
   const tokenRepo: jest.Mocked<PasswordResetTokenRepositoryPort> = {
     save: jest.fn(),

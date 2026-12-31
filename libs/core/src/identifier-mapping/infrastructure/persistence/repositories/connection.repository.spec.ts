@@ -35,7 +35,7 @@ describe('ConnectionRepository', () => {
     enabledCapabilities: ['ProductMaster'],
     createdAt: new Date('2025-01-01'),
     updatedAt: new Date('2025-01-01'),
-    firmId: null,
+    salesSpaceId: null,
     statusChangedAt: null,
   };
 

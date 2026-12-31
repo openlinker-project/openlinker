@@ -79,7 +79,7 @@ export class FurgonetkaController {
       redirectUri: this.redirectUri(),
       connectionName: dto.connectionName || `Furgonetka ${dto.environment}`,
       connectionId: dto.connectionId,
-      firmId: dto.firmId,
+      salesSpaceId: dto.salesSpaceId,
       setupItemId: dto.setupItemId,
       // A reauth rotates credentials only; the seed is used to reach the right host.
       initialConfig: {

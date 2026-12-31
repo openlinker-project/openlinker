@@ -10,6 +10,7 @@
  *
  * @module features/shipments/components
  */
+import { DO_NOT_SEND_REASON_VALUES } from '../api/display-status.types';
 import { useState, type ReactElement } from 'react';
 import {
   ErrorPopoverTooltip,
@@ -75,7 +76,7 @@ export interface CourierHandoverCardProps {
   onBack?: () => void;
 }
 
-const SKIPPED_OUTCOMES: readonly Exclude<HandoverShipmentOutcome, 'handed-over'>[] = [
+const SKIPPED_OUTCOMES: readonly Exclude<HandoverShipmentOutcome, 'handed-over' | 'do-not-send'>[] = [
   'already-handed-over',
   'not-eligible',
   'other-connection',
@@ -657,10 +658,16 @@ function HandoverDone({ result, protocol }: HandoverDoneProps): ReactElement {
   const plural = usePlural();
   const handedOver = result.shipments.filter((s) => s.outcome === 'handed-over').length;
   const relayed = result.shipments.filter((s) => s.relayQueued).length;
-  const skipped = SKIPPED_OUTCOMES.map((outcome) => ({
-    outcome,
-    n: result.shipments.filter((s) => s.outcome === outcome).length,
-  })).filter((entry) => entry.n > 0);
+  const skipped = [
+    ...SKIPPED_OUTCOMES.map((outcome) => ({
+      text: copy.done.outcome[outcome],
+      n: result.shipments.filter((s) => s.outcome === outcome).length,
+    })),
+    ...DO_NOT_SEND_REASON_VALUES.map((reason) => ({
+      text: copy.done.doNotSend[reason],
+      n: result.shipments.filter((s) => s.doNotSend === reason).length,
+    })),
+  ].filter((entry) => entry.n > 0);
   const handover = result.handover;
   return (
     <div className="handover-step__body" data-testid="courier-handover-done">
@@ -701,7 +708,7 @@ function HandoverDone({ result, protocol }: HandoverDoneProps): ReactElement {
           {copy.done.skipped}{' '}
           {format.list(
             skipped.map((entry) =>
-              interpolate(copy.done.outcome[entry.outcome], { n: String(entry.n) })
+              interpolate(entry.text, { n: String(entry.n) })
             )
           )}
         </span>

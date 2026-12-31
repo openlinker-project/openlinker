@@ -258,7 +258,7 @@ export const JobTypeValues = [
   // calls and reads only OL's own tables - `inventory.provenance.backfill` is
   // the naming precedent for a core-owned internal pass.
   'orders.holds.reconcile',
-  // Drives again the orders that waited for their account's shop or firm (ADR-093).
+  // Drives again the orders that waited for their account's shop or sales space (ADR-093).
   'orders.awaitingShop.resume',
 
   // Invoicing (core-owned policy; executed by worker — OL #1120)

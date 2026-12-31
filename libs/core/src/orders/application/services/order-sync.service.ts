@@ -73,10 +73,10 @@ import {
   isOrderOutsideDestinationCatalogue,
 } from '../../domain/types/destination-catalogue-coverage.types';
 import {
-  FIRM_SCOPE_SERVICE_TOKEN,
-  IFirmScopeService,
-  type FirmScope,
-} from '@openlinker/core/firms';
+  SALES_SPACE_SCOPE_SERVICE_TOKEN,
+  ISalesSpaceScopeService,
+  type SalesSpaceScope,
+} from '@openlinker/core/sales-spaces';
 import type { DestinationRoutingBlock } from '../../domain/types/destination-routing-block.types';
 import {
   chooseOrderShop,
@@ -161,8 +161,8 @@ export class OrderSyncService implements IOrderSyncService {
     private readonly retryClassifierRegistry: IRetryClassifierRegistry,
     @Inject(INVENTORY_SALE_DECREMENT_SERVICE_TOKEN)
     private readonly saleDecrements: IInventorySaleDecrementService,
-    @Inject(FIRM_SCOPE_SERVICE_TOKEN)
-    private readonly firmScope: IFirmScopeService
+    @Inject(SALES_SPACE_SCOPE_SERVICE_TOKEN)
+    private readonly salesSpaceScope: ISalesSpaceScopeService
   ) {}
 
   async syncOrder(request: OrderSyncRequest): Promise<OrderSyncResult[]> {
@@ -184,7 +184,7 @@ export class OrderSyncService implements IOrderSyncService {
     await this.lowerBundleComponents(request, sourceConnectionId, 'storefront');
 
     const requestedDestinations = request.destinationConnectionIds;
-    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    const scope = await this.salesSpaceScope.forConnection(sourceConnectionId);
     const { destinations, unresolvedRequestedIds, shopBlock, onlyShops } = await this.resolveDestinations(
       order.id,
       scope,
@@ -1311,7 +1311,7 @@ export class OrderSyncService implements IOrderSyncService {
    */
   private async countConfiguredDestinations(
     sourceConnectionId: string,
-    scope: FirmScope
+    scope: SalesSpaceScope
   ): Promise<number> {
     const configured = await this.listConfiguredDestinations();
     return configured.filter(
@@ -1329,7 +1329,7 @@ export class OrderSyncService implements IOrderSyncService {
   }
 
   /**
-   * One order, one shop (ADR-093): narrow the shops of the firm to the one the
+   * One order, one shop (ADR-093): narrow the shops of the sales space to the one the
    * account names.
    *
    * An order that is already in a shop stays there, whatever the account names
@@ -1339,12 +1339,12 @@ export class OrderSyncService implements IOrderSyncService {
    */
   private async narrowToChosenShop<T extends { connectionId: string }>(
     orderId: string,
-    scope: FirmScope,
+    scope: SalesSpaceScope,
     sourceConnectionId: string,
     shops: T[]
   ): Promise<NarrowedShops<T>> {
     if (scope.unassigned) {
-      return { destinations: [], shopBlock: { reason: 'source-without-firm', detail: null } };
+      return { destinations: [], shopBlock: { reason: 'source-without-sales-space', detail: null } };
     }
     const choice = await this.readShopChoice(scope);
     const named = choice.kind === 'named' ? choice.connectionId : null;
@@ -1373,7 +1373,7 @@ export class OrderSyncService implements IOrderSyncService {
       destinations: [],
       onlyShops: named === null ? [] : [named],
       shopBlock: {
-        reason: allowed ? 'chosen-shop-unavailable' : 'chosen-shop-other-firm',
+        reason: allowed ? 'chosen-shop-unavailable' : 'chosen-shop-other-sales-space',
         detail: null,
       },
     };
@@ -1398,7 +1398,7 @@ export class OrderSyncService implements IOrderSyncService {
     }
 
     // An archived shop is gone, so only one that can come back holds the order.
-    const scopes = await this.firmScope.forConnections([sourceConnectionId, ...holderIds]);
+    const scopes = await this.salesSpaceScope.forConnections([sourceConnectionId, ...holderIds]);
     const holders = holderIds.flatMap((id) => {
       const connection = scopes.get(id)?.source;
       return connection && connection.status !== 'archived' ? [connection] : [];
@@ -1424,7 +1424,7 @@ export class OrderSyncService implements IOrderSyncService {
   }
 
   async wouldOrdersWait(sourceConnectionId: string): Promise<boolean> {
-    const scope = await this.firmScope.forConnection(sourceConnectionId);
+    const scope = await this.salesSpaceScope.forConnection(sourceConnectionId);
     if (scope.unassigned) return true;
     const choice = await this.readShopChoice(scope);
     if (choice.kind !== 'named') return false;
@@ -1434,7 +1434,7 @@ export class OrderSyncService implements IOrderSyncService {
     return shop !== undefined && (shop.connection.status !== 'active' || !scope.allows(shop.connection));
   }
 
-  private async readShopChoice({ source }: FirmScope): Promise<OrderShopChoice> {
+  private async readShopChoice({ source }: SalesSpaceScope): Promise<OrderShopChoice> {
     if (!source) return { kind: 'every-shop' };
     let isShop = false;
     if (source.enabledCapabilities.includes('ProductMaster')) {
@@ -1449,7 +1449,7 @@ export class OrderSyncService implements IOrderSyncService {
 
   private async resolveDestinations(
     orderId: string,
-    scope: FirmScope,
+    scope: SalesSpaceScope,
     sourceConnectionId: string,
     destinationConnectionIds?: readonly string[]
   ): Promise<{

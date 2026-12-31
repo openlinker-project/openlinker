@@ -32,6 +32,7 @@ import type {
   BenchUnlabelledParcelList,
 } from '../api/bench-parcel.types';
 import { benchDocumentsRefetchInterval } from '../lib/bench-sales-document';
+import { useBenchSalesSpace } from './bench-sales-space-context';
 
 export function useBenchDocumentsQuery(
   workId: string | null,
@@ -76,14 +77,15 @@ export function useBenchReceiptLinkQuery(
 export function useBenchUnlabelledQuery(
   options: { readonly enabled?: boolean } = {}
 ): UseQueryResult<BenchUnlabelledParcelList> {
+  const { salesSpaceId } = useBenchSalesSpace();
   const apiClient = useApiClient();
   const { session } = useSession();
   const signedIn = session.user !== null && session.user !== undefined;
   const enabled = signedIn && (options.enabled ?? true);
 
   return useQuery({
-    queryKey: benchQueryKeys.unlabelled(),
-    queryFn: () => apiClient.bench.listUnlabelledParcels(),
+    queryKey: benchQueryKeys.unlabelled(salesSpaceId),
+    queryFn: () => apiClient.bench.listUnlabelledParcels(salesSpaceId),
     enabled,
   });
 }

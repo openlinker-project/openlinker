@@ -33,7 +33,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { CoreCapability } from '@openlinker/core/integrations';
 import { CoreCapabilityValues } from '@openlinker/core/integrations';
 import { OrderSyncStartDto } from './order-sync-start.dto';
-import { FirmTargetDto } from './firm-target.dto';
+import { SalesSpaceTargetDto } from './sales-space-target.dto';
 
 @ValidatorConstraint({ name: 'CredentialsXor', async: false })
 class CredentialsXorConstraint implements ValidatorConstraintInterface {
@@ -48,7 +48,7 @@ class CredentialsXorConstraint implements ValidatorConstraintInterface {
   }
 }
 
-export class CreateConnectionDto extends FirmTargetDto {
+export class CreateConnectionDto extends SalesSpaceTargetDto {
   @ApiProperty({
     description: 'Connection name',
     example: 'Main PrestaShop Store',

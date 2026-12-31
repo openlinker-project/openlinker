@@ -70,7 +70,7 @@ import { RETURNS_MAX_LIMIT, RETURNS_PAGE_SIZE } from '../api/returns.types';
 import type { ReturnListItem } from '../api/returns.types';
 import { AuthorizeReturnDialog } from './authorize-return-dialog';
 // Cross-feature import goes through the system barrel — the same route
-// `price-changes-queue-table.tsx` already takes into `../../system`.
+// `price-changes-queue.tsx` already takes into `../../system`.
 import { useDemoMode } from '../../system';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { describeUnreadableRows } from '../lib/returns-list-text';

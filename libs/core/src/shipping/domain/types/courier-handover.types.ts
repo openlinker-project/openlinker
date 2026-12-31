@@ -8,11 +8,14 @@
  * @module libs/core/src/shipping/domain/types
  */
 
+import type { DoNotSendReason } from '@openlinker/core/orders';
+
 /** What became of one parcel the operator asked to hand over. */
 export const HandoverShipmentOutcomeValues = [
   'handed-over',
   'already-handed-over',
   'not-eligible',
+  'do-not-send',
   'other-connection',
   'not-found',
 ] as const;
@@ -21,6 +24,8 @@ export type HandoverShipmentOutcome = (typeof HandoverShipmentOutcomeValues)[num
 export interface HandoverShipmentResult {
   shipmentId: string;
   outcome: HandoverShipmentOutcome;
+  /** Why the parcel must stay, with `do-not-send` only (#4664). */
+  doNotSend?: DoNotSendReason;
   /** A sales-channel notice was queued for this parcel (it was still `generated`). */
   relayQueued: boolean;
 }
