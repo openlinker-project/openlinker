@@ -158,6 +158,12 @@ export interface MarketplaceOffersSyncPayloadV1 {
   cursorKey?: string;
   feedType?: 'offers' | 'events';
   masterConnectionId?: string | null;
+  /**
+   * Names one full scan and scopes the dedupe key of its pages. An offset cursor
+   * repeats in every scan of the same offers, so without it a later scan stops
+   * after its first page. Absent on the first page, whose job id becomes the run.
+   */
+  runId?: string;
 }
 
 /**
